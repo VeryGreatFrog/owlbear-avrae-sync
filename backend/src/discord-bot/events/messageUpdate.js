@@ -1,6 +1,6 @@
-import { getIO } from "../../../src/app/socket.js";
-import { insertInit, updateInit } from "../../../src/database/api.js";
-import { collections, trackedMessageCache } from "../../../src/database/database.js";
+import { getIO } from "../../app/socket.js";
+import { insertInit, updateInit } from "../../database/api.js";
+import { collections, trackedMessageCache } from "../../database/database.js";
 import { ChannelType, Events } from "discord.js";
 export default {
     name: Events.MessageUpdate,
