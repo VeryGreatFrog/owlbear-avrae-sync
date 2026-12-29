@@ -1,41 +1,36 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { REST, Routes } from "discord.js";
-import dotenv from "dotenv";
-dotenv.config();
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const commands = [];
-// Grab all the command folders from the commands directory you created earlier
-const commandsPath = path.join(__dirname, "commands");
-const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith(".js") || file.endsWith(".ts"));
-for (const file of commandFiles) {
-    const filePath = path.join(commandsPath, file);
-    const commandModule = await import(`file://${filePath}`);
-    const command = commandModule.default || commandModule;
-    if ("data" in command && "execute" in command) {
-        commands.push(command.data.toJSON());
-    }
-    else {
-        console.log(`[WARNING] The command at ${filePath} is missing a required "data" or "execute" property.`);
-    }
-}
-// Construct and prepare an instance of the REST module
-const rest = new REST().setToken(process.env.DISCORD_BOT_TOKEN || "");
-// and deploy your commands!
-(async () => {
+import { DiscordAPIError, Events, RESTJSONErrorCodes } from "discord.js";
+import client from "./client.js";
+const retryDelayMs = 10_000;
+const maxAttempts = 5;
+/** Remove the commands which an older version registered for one server only, as they would be listed twice there */
+const removeDuplicates = async (guild, names) => {
     try {
-        console.log(`Started refreshing ${commands.length} application (/) commands.`);
-        // With a server ID, the commands only work there, which is meant for testing. Without one, they work in every server.
-        const clientId = process.env.DISCORD_CLIENT_ID || "";
-        const guildId = process.env.DISCORD_GUILD_ID;
-        // The put method is used to fully refresh all commands with the current set
-        const data = await rest.put(guildId ? Routes.applicationGuildCommands(clientId, guildId) : Routes.applicationCommands(clientId), { body: commands });
-        console.log(`Successfully reloaded ${data.length} application (/) commands.`);
+        const commands = await guild.commands.fetch();
+        for (const command of commands.filter(({ name }) => names.has(name)).values())
+            await command.delete();
     }
     catch (error) {
-        // And of course, make sure you catch and log any errors!
-        console.error(error);
+        if (error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.MissingAccess)
+            console.log(`Slash commands are not allowed in the server ${guild.name}. Add the bot there again with the invite link.`);
+        else
+            console.error(`Could not check the slash commands in the server ${guild.name}: `, error);
     }
-})();
+};
+/** Register the commands for every server, also those which the bot is added to later */
+const deployCommands = async (attempt = 1) => {
+    try {
+        // This replaces all commands of the bot which is logged in, so it does not depend on an ID in the settings
+        const commands = await client.application.commands.set(client.commands.map(({ data }) => data.toJSON()));
+        console.log(`Registered ${commands.size} slash commands for all servers. The bot is in ${client.guilds.cache.size} now.`);
+    }
+    catch (error) {
+        console.error(`Could not register the slash commands (attempt ${attempt} of ${maxAttempts}): `, error);
+        if (attempt < maxAttempts)
+            setTimeout(() => void deployCommands(attempt + 1), retryDelayMs);
+        return;
+    }
+    const names = new Set(client.commands.keys());
+    for (const guild of client.guilds.cache.values())
+        await removeDuplicates(guild, names);
+};
+client.once(Events.ClientReady, () => void deployCommands());

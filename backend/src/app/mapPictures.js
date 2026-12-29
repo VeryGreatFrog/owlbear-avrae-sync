@@ -1,20 +1,31 @@
+import { randomUUID } from "node:crypto";
 import { DiscordAPIError, escapeMarkdown, MediaGalleryBuilder, MessageFlags, RESTJSONErrorCodes, TextDisplayBuilder } from "discord.js";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
-import { getActiveTurn } from "../database/api.js";
+import { getActiveTurn, onTurn } from "../database/api.js";
 import { collections } from "../database/database.js";
-import { isLinked, redeemCode, removeLink } from "../database/mapLinks.js";
+import { findCharacter, normalizeName, saveCharacter } from "../database/mapCharacters.js";
+import { getModes, isLinked, redeemCode, removeLink } from "../database/mapLinks.js";
 import { app } from "./app.js";
+import { getTabs } from "./mapTabs.js";
 // Discord allows 20 MB, but a picture which loads on a phone is much smaller
 const maxUploadSize = "12mb";
 // Two GMs can have the same room open, and both send a picture for the same turn
 const minIntervalMs = 3000;
+// How long to wait for the picture of a turn before saying that no tab is open. A tab needs a moment to connect again.
+const noticeDelayMs = 10_000;
+// How long a tab gets to draw the map when someone asks for it
+const requestTimeoutMs = 20_000;
 const maxNameLength = 100;
 // How many tokens are listed with their distance, and how long that list can be
 const maxDistances = 10;
 const maxDistancesLength = 1200;
 // When a picture was last accepted, by channel ID
 const lastPictures = new Map();
+// The channels in which someone is waiting for a picture, and "channel/user" for those who wait for a personal one
+const waitingChannels = new Set();
+// The pictures which tabs were asked for, by request ID
+const requests = new Map();
 const getToken = (req) => req.get("Authorization")?.match(/^Bearer (.+)$/)?.[1] ?? "";
 const isJpeg = (data) => Buffer.isBuffer(data) && data.length > 3 && data[0] === 0xFF && data[1] === 0xD8 && data[2] === 0xFF;
 const isText = (value) => typeof value === "string" && value.length <= maxNameLength;
@@ -36,7 +47,7 @@ const readUpload = async (req) => {
             return file instanceof Blob ? Buffer.from(await file.arrayBuffer()) : undefined;
         }));
         const jpegs = pictures.filter(isJpeg);
-        return form.has("whole") && jpegs.length === pictures.length ? { pictures: jpegs, distances: parseDistances(form.get("distances")) } : undefined;
+        return form.has("whole") && jpegs.length === pictures.length ? { pictures: jpegs, distances: parseDistances(form.get("distances")), requestId: form.get("requestId") } : undefined;
     }
     catch {
         return undefined;
@@ -69,11 +80,13 @@ const describeDistances = ({ from, to }) => {
         ...left > 0 ? [`- and ${left} more`] : []
     ];
 };
+/** A link to the message of Avrae, which has the health and effects of everyone */
+const linkInitiative = ({ guildId, messageId }, channelId) => guildId === "" ? [] : [`[Show the initiative](https://discord.com/channels/${guildId}/${channelId}/${messageId})`];
 const buildMessage = ([whole, closeUp], text) => {
     const files = [{ attachment: whole, name: "map.jpg", description: "The Owlbear map as the players see it" }];
     const allowedMentions = { parse: [] };
     if (closeUp === undefined)
-        return { content: text, files, allowedMentions, flags: MessageFlags.SuppressNotifications };
+        return { content: text, files, allowedMentions };
     files.push({ attachment: closeUp, name: "close-up.jpg", description: "A close-up of the tokens on the map" });
     return {
         // Discord puts two normal attachments next to each other, which makes both small on a phone. Separate galleries are below each other.
@@ -83,23 +96,196 @@ const buildMessage = ([whole, closeUp], text) => {
         ],
         files,
         allowedMentions,
-        flags: [MessageFlags.SuppressNotifications, MessageFlags.IsComponentsV2]
+        flags: MessageFlags.IsComponentsV2
     };
 };
-/** Post the pictures and remove the ones before them. Editing would leave it far up in the channel, and Discord limits edits of older messages. */
-const postPictures = async (client, channelId, pictures, text) => {
+const fetchChannel = async (client, channelId) => {
     const channel = await client.channels.fetch(channelId);
     if (!channel?.isSendable())
         throw new Error(`Channel ${channelId} can not be posted in`);
-    const message = await channel.send(buildMessage(pictures, text));
-    const previous = await collections.mapPictures?.findOneAndUpdate({ channelId }, { $set: { messageId: message.id } }, { upsert: true });
-    if (previous) {
-        // It may have been deleted by someone else
-        await channel.messages.delete(previous.messageId).catch(error => console.log("Could not remove the previous map picture: ", error.message));
+    return channel;
+};
+const removeMessages = async (client, channelId, ids) => {
+    const known = ids.filter(id => id !== undefined);
+    if (known.length === 0)
+        return;
+    const channel = await fetchChannel(client, channelId);
+    // They may have been deleted by someone else
+    await Promise.all(known.map(async (id) => channel.messages.delete(id).catch(error => console.log("Could not remove a map message: ", error.message))));
+};
+/** Remember the message with the new picture, and remove the one before it and the notice that there was none */
+const replacePicture = async (client, channelId, messageId) => {
+    const previous = await collections.mapPictures?.findOneAndUpdate({ channelId }, { $set: { messageId }, $unset: { noticeId: "", noticeCombatId: "" } }, { upsert: true });
+    await removeMessages(client, channelId, [previous?.messageId, previous?.noticeId])
+        .catch(error => console.log("Could not remove the previous map: ", error));
+};
+/** Remember a message which says why there is no picture, and remove the one before it. The last picture stays. */
+const replaceNotice = async (client, channelId, noticeId, noticeCombatId) => {
+    const previous = await collections.mapPictures?.findOneAndUpdate({ channelId }, { $set: { noticeId, ...noticeCombatId === undefined ? {} : { noticeCombatId } } }, { upsert: true });
+    await removeMessages(client, channelId, [previous?.noticeId])
+        .catch(error => console.log("Could not remove the previous notice: ", error));
+};
+/** Post the pictures and remove the ones before them. Editing would leave it far up in the channel, and Discord limits edits of older messages. */
+const postPictures = async (client, channelId, pictures, text) => {
+    const channel = await fetchChannel(client, channelId);
+    const built = buildMessage(pictures, text);
+    const message = await channel.send({ ...built, flags: [MessageFlags.SuppressNotifications, ...built.flags === undefined ? [] : [built.flags]] });
+    await replacePicture(client, channelId, message.id);
+};
+const noTab = "The GM has to open the room in the browser that is linked to this channel, with this channel selected in Initiative Leap.";
+let checkQueue = Promise.resolve();
+/** Say once per combat that the map could not be posted, when no open tab did so after a turn */
+const checkTurn = async (client, channelId, turnMs) => {
+    if (getTabs(channelId).length > 0 || (lastPictures.get(channelId) ?? 0) >= turnMs || !(await getModes(channelId)).includes("automatic"))
+        return;
+    const turn = await getActiveTurn(channelId);
+    const shown = await collections.mapPictures?.findOne({ channelId });
+    if (!turn || turn.names.length === 0 || shown?.noticeCombatId === turn.messageId)
+        return;
+    const channel = await fetchChannel(client, channelId);
+    const message = await channel.send({
+        content: [
+            describeTurn(turn),
+            `⚠️ **I tried to post the map, but nobody who can share it had the Owlbear tab open.** ${noTab}`,
+            `The map is posted again once it is open.${shown?.messageId === undefined ? "" : " The last picture above is out of date."}`
+        ].join("\n"),
+        allowedMentions: { parse: [] },
+        flags: MessageFlags.SuppressNotifications
+    });
+    await replaceNotice(client, channelId, message.id, turn.messageId);
+};
+/** Ask one tab for a picture, which it uploads with the ID of the request */
+const askTab = async (tab, request) => {
+    const requestId = randomUUID();
+    const { channelId, character } = request;
+    requests.set(requestId, request);
+    let outcome = "failed";
+    try {
+        const answer = await tab.timeout(requestTimeoutMs).emitWithAck("drawMap", { channelId, requestId, character });
+        if (character !== undefined && answer === "notVisible")
+            outcome = "notVisible";
+    }
+    catch {
+        outcome = "timeout";
+    }
+    requests.delete(requestId);
+    return await request.result ? "posted" : outcome;
+};
+/** Try every open tab until one of them has shared the map */
+const askTabs = async (interaction, character) => {
+    const { channelId } = interaction;
+    let outcome = "closed";
+    for (const tab of getTabs(channelId)) {
+        outcome = await askTab(tab, { channelId, interaction, character });
+        if (outcome === "posted")
+            break;
+    }
+    return outcome;
+};
+const describeFailure = (outcome, command, character = "") => ({
+    closed: `⚠️ **I tried to get the map, but nobody who can share it has the Owlbear tab open.** ${noTab} Then use \`${command}\` again.`,
+    timeout: `⚠️ **I tried to get the map, but the open Owlbear tab did not answer.** The GM can bring that tab to the front. Then use \`${command}\` again.`,
+    failed: "⚠️ **An Owlbear tab is open, but it could not share the map.** The GM can see why under **Map in Discord** in Initiative Leap.",
+    // The same words for each reason, as a difference would tell that there is a hidden token
+    notVisible: `⚠️ **I can't find ${toPlain(character)} on the part of the map that players can see.** The token needs the same name as in Avrae, or a link by the GM in Initiative Leap, and has to be visible to players and out of the fog. \`/map show\` has the whole map.`
+})[outcome];
+/** Why there can't be a map in a channel, whatever tab is open */
+const findObstacle = (turn, modes) => {
+    if (modes.length === 0)
+        return "❌ No map is linked to this channel. The GM can set that up with `/map link`.";
+    if (!turn)
+        return "There is no active combat in this channel.";
+    if (modes.every(mode => mode === "off"))
+        return "The GM is not sharing the map now. They can start that under **Map in Discord** in Initiative Leap.";
+    return "";
+};
+/** Suggest everyone in the initiative, whether they have a visible token or not */
+export const suggestCharacters = async (interaction) => {
+    const combatants = (await getActiveTurn(interaction.channelId))?.combatants ?? [];
+    const typed = normalizeName(interaction.options.getFocused());
+    const names = [...combatants]
+        .sort((a, b) => Number(b.isPlayer) - Number(a.isPlayer))
+        .map(({ name }) => name)
+        .filter(name => name.length <= maxNameLength && normalizeName(name).includes(typed));
+    await interaction.respond([...new Set(names)].slice(0, 25).map(name => ({ name, value: name })));
+};
+/** Show someone the map around their own character, which only they can see */
+export const showPersonalMap = async (interaction) => {
+    const { channelId, user } = interaction;
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const answer = async (content) => {
+        await interaction.editReply({ content, allowedMentions: { parse: [] } });
+    };
+    const [turn, modes] = await Promise.all([getActiveTurn(channelId), getModes(channelId)]);
+    const obstacle = findObstacle(turn, modes);
+    if (!turn || obstacle !== "")
+        return answer(obstacle);
+    const typed = interaction.options.getString("character");
+    let character;
+    if (typed === null) {
+        character = await findCharacter(channelId, user.id, turn);
+        if (character === undefined)
+            return answer("Which character is yours? Use `/map me` again and pick one under **character**. I remember it for this channel.");
+    }
+    else {
+        character = turn.combatants.find(({ name }) => name === typed)?.name
+            ?? turn.combatants.find(({ name }) => normalizeName(name) === normalizeName(typed))?.name;
+        if (character === undefined)
+            return answer(`❌ ${toPlain(typed)} is not in the initiative. Pick a name from the list under **character**.`);
+        await saveCharacter(channelId, user.id, character);
+    }
+    const key = `${channelId}/${user.id}`;
+    if (waitingChannels.has(key))
+        return answer("Your map is already on its way.");
+    waitingChannels.add(key);
+    try {
+        const outcome = await askTabs(interaction, character);
+        if (outcome !== "posted")
+            await answer([describeTurn(turn), describeFailure(outcome, "/map me", character), ...linkInitiative(turn, channelId)].join("\n"));
+    }
+    finally {
+        waitingChannels.delete(key);
+    }
+};
+/** Answer a command with the map as it is now, or with why that is not possible */
+export const showMap = async (interaction) => {
+    const { channelId, client } = interaction;
+    const [turn, modes] = await Promise.all([getActiveTurn(channelId), getModes(channelId)]);
+    const refuse = async (content) => {
+        await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+    };
+    const obstacle = findObstacle(turn, modes);
+    if (!turn || obstacle !== "")
+        return refuse(obstacle);
+    if (waitingChannels.has(channelId) || Date.now() - (lastPictures.get(channelId) ?? 0) < minIntervalMs)
+        return refuse("Someone else just asked for the map, or it was just posted. It is in this channel in a moment.");
+    waitingChannels.add(channelId);
+    try {
+        await interaction.deferReply();
+        const outcome = await askTabs(interaction);
+        if (outcome === "posted")
+            return;
+        const notice = await interaction.editReply({
+            content: [describeTurn(turn), describeFailure(outcome, "/map show"), ...linkInitiative(turn, channelId)].join("\n"),
+            allowedMentions: { parse: [] }
+        });
+        await replaceNotice(client, channelId, notice.id, outcome === "closed" ? turn.messageId : undefined);
+    }
+    finally {
+        waitingChannels.delete(channelId);
     }
 };
 /** Has to be called after the middleware is loaded, as these routes need the body and the rate limits */
 export const initMapPictures = (client) => {
+    onTurn((channelId) => {
+        const turnMs = Date.now();
+        setTimeout(() => {
+            // Turns can follow each other quickly, so their checks have to wait for each other to say it only once
+            checkQueue = checkQueue
+                .then(async () => checkTurn(client, channelId, turnMs))
+                .catch(error => console.log("Could not check if the map was posted: ", error));
+        }, noticeDelayMs);
+    });
     app.post("/api/map/link", rateLimit({ windowMs: 60_000, max: 10 }), async (req, res) => {
         const { code, channelId } = req.body ?? {};
         if (typeof code !== "string" || typeof channelId !== "string") {
@@ -132,14 +318,42 @@ export const initMapPictures = (client) => {
             res.status(409).json({ error: "noCombat" });
             return;
         }
+        const { pictures, distances, requestId } = upload;
+        const lines = [describeTurn(turn), ...distances ? describeDistances(distances) : []];
+        if (requestId !== null) {
+            const request = typeof requestId === "string" ? requests.get(requestId) : undefined;
+            if (request?.channelId !== channelId || request.result) {
+                res.status(410).json({ error: "expired" });
+                return;
+            }
+            const { character } = request;
+            // Nobody else sees a personal map, so it does not replace the one in the channel
+            if (character === undefined)
+                lastPictures.set(channelId, Date.now());
+            else
+                lines.push(`-# Centered on ${toPlain(character)}, and only visible to you. For another one, use \`/map me\` with **character**.`);
+            request.result = request.interaction.editReply(buildMessage(pictures, [...lines, ...linkInitiative(turn, channelId)].join("\n")))
+                .then(async ({ id }) => {
+                if (character === undefined)
+                    await replacePicture(client, channelId, id);
+                return true;
+            })
+                .catch((error) => {
+                console.log("Could not answer with the map: ", error);
+                return false;
+            });
+            if (await request.result)
+                res.status(204).end();
+            else
+                res.status(502).json({ error: "discord" });
+            return;
+        }
         if (Date.now() - (lastPictures.get(channelId) ?? 0) < minIntervalMs) {
             res.status(429).json({ error: "tooSoon" });
             return;
         }
         lastPictures.set(channelId, Date.now());
         try {
-            const { pictures, distances } = upload;
-            const lines = [describeTurn(turn), ...distances ? describeDistances(distances) : []];
             await postPictures(client, channelId, pictures, lines.join("\n"));
             res.status(204).end();
         }

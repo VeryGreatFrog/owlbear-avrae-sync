@@ -31,6 +31,11 @@ export const redeemCode = async (input, channelId) => {
     return { token };
 };
 export const isLinked = async (channelId, token) => token !== "" && Boolean(await collections.mapLinks?.findOne({ channelId, tokenHash: hash(token) }));
+export const setMode = async (channelId, token, mode) => {
+    await collections.mapLinks?.updateOne({ channelId, tokenHash: hash(token) }, { $set: { mode } });
+};
+/** What was chosen in every browser which is linked to a channel */
+export const getModes = async (channelId) => (await collections.mapLinks?.find({ channelId }).toArray() ?? []).map(({ mode }) => mode);
 export const removeLink = async (channelId, token) => {
     await collections.mapLinks?.deleteOne({ channelId, tokenHash: hash(token) });
 };

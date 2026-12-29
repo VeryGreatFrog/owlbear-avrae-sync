@@ -1,0 +1,37 @@
+import { collections } from "../database/database.js";
+import { isLinked, setMode } from "../database/mapLinks.js";
+const modes = ["automatic", "request", "off"];
+// The open Owlbear tabs which can draw the map, by channel ID. The one which was opened last comes last.
+const tabs = new Map();
+export const getTabs = (channelId) => [...tabs.get(channelId) ?? []].reverse();
+const removeTab = (socket) => {
+    for (const [channelId, sockets] of tabs) {
+        sockets.delete(socket);
+        if (sockets.size === 0)
+            tabs.delete(channelId);
+    }
+};
+/** Let a tab tell for which channel it can draw the map. Without a valid token it is not counted. */
+export const trackMapTab = (socket) => {
+    // Checking a token takes a moment, so handle the messages of a tab one at a time
+    let queue = Promise.resolve();
+    const handle = async (data, answer) => {
+        removeTab(socket);
+        const { channelId, token, mode } = data ?? {};
+        // Without a database, nothing can be said about the link
+        if (typeof channelId !== "string" || typeof token !== "string" || token === "" || !modes.includes(mode) || !collections.mapLinks)
+            return;
+        if (!await isLinked(channelId, token)) {
+            if (typeof answer === "function")
+                answer("unlinked");
+            return;
+        }
+        await setMode(channelId, token, mode);
+        if (mode !== "off" && socket.connected)
+            tabs.set(channelId, (tabs.get(channelId) ?? new Set()).add(socket));
+    };
+    socket.on("mapSharing", (data, answer) => {
+        queue = queue.then(async () => handle(data, answer)).catch(error => console.log("Could not register a map tab: ", error));
+    });
+    socket.on("disconnect", () => removeTab(socket));
+};

@@ -2,6 +2,11 @@ import { Events } from "discord.js";
 export default {
     name: Events.InteractionCreate,
     async execute(interaction) {
+        if (interaction.isAutocomplete()) {
+            const command = interaction.client.commands.get(interaction.commandName);
+            await command?.autocomplete?.(interaction)?.catch((error) => console.error("Could not make suggestions: ", error));
+            return;
+        }
         if (!interaction.isChatInputCommand())
             return;
         const command = interaction.client.commands.get(interaction.commandName);

@@ -259,26 +259,38 @@
 
 		<h3 id="list">See the initiative order</h3>
 		<p>The extension lists the round and everyone's initiative, health and effects, as Avrae shows them in Discord. The highlighted line is the current turn. The GM can click a combatant to move their own view to its token.</p>
+		<p>The GM also sees a crossed-out map pin behind combatants without a matching token in the open scene, so you can spot a typo before the fight starts. See <a href="#missing">Match names</a>. Players don't see this mark.</p>
 
 		<h3 id="targets">Target tokens in Avrae</h3>
 		<p>Select the tokens you want to hit, right-click one and choose <strong>Copy Avrae targets</strong>. Paste the result behind your command, for example <code>!cast fireball -t "GO1" -t "OR2"</code>. If your browser doesn't allow copying from the map, a small window opens with a Copy button. Tokens that don't match a single combatant are left out, and you see which ones.</p>
 
 		<h2 id="map">Map in Discord</h2>
-		<p>Players who follow the combat on their phone can see the map in Discord. The sync bot posts a picture in the channel of the combat at the start of every turn and after tokens move, and removes the one before it, without sending a notification.</p>
+		<p>Players who follow the combat on their phone can see the map in Discord. The sync bot posts a picture in the channel of the combat and removes the one before it. You choose when it does that.</p>
 		<ol>
 			<li>Give the sync bot the <strong>Send Messages</strong> and <strong>Attach Files</strong> permissions in the channel. In a thread, it needs <strong>Send Messages in Threads</strong> instead of Send Messages.</li>
 			<li>Type <code>/map link</code> in the channel or thread of the combat. You get a code which only you can see.</li>
 			<li>In the extension, choose that channel and enter the code under <strong>Map in Discord</strong>. Only the GM sees this. The code links the browser you use, so do this again in another browser.</li>
-			<li>Press <strong>Preview</strong> and check the picture. Then press <strong>Start posting</strong>.</li>
+			<li>Press <strong>Preview</strong> and check the picture. Then press <strong>Start</strong>.</li>
 		</ol>
-		<p>The GM has to keep the room open. When tokens move during a turn, a new picture follows once they have stood still for about 6 seconds. Moves of hidden tokens and tokens in the fog don't post anything. Changes to the fog show up in the next picture, or when you press <strong>Post now</strong>. To stop, press <strong>Stop</strong> in the extension or type <code>/map unlink</code> in the channel.</p>
+		<p>Choose when the map is posted under <strong>Post the map</strong>:</p>
+		<dl>
+			<dt>Automatically, at every turn and move</dt>
+			<dd>A new picture follows at the start of every turn and after tokens move, without a notification.</dd>
+			<dt>Only when someone types <code>/map show</code></dt>
+			<dd>Nothing is posted until someone in the channel uses that command. The answer has the map, whose turn it is, the distances, and a link to Avrae's initiative.</dd>
+		</dl>
+		<p>Everyone in the channel can use <code>/map show</code>, also when the map is posted automatically.</p>
+		<p><code>/map me</code> shows the map around your own character, with the distances from it. Only you see the answer, and it doesn't replace the map in the channel. The bot knows which character is yours once Avrae has announced its turn. Until then, or if you play more than one, pick it under <strong>character</strong>. The bot remembers that for the channel. The picture shows no more than <code>/map show</code> does. If your character's token is hidden or in the fog, or doesn't match a name in Avrae, there is no personal map.</p>
+		<p>The picture is drawn in the GM's open Owlbear tab, in the browser that is linked, with that channel selected. When no such tab is open, the bot says in the channel that it tried to post the map. With automatic posting, it says so about 10 seconds after a turn, and not again until the map was posted or a new combat starts.</p>
+		<p>When tokens move during a turn, a new picture follows once they have stood still for about 6 seconds. Moves of hidden tokens and tokens in the fog don't post anything. Changes to the fog show up in the next picture, or when you press <strong>Post now</strong>. To stop sharing, press <strong>Stop</strong> in the extension or type <code>/map unlink</code> in the channel.</p>
 		<p>On a large map, tokens can be too small to see on a phone. The bot then adds a second picture below the map, zoomed in on the tokens in the initiative, or on all tokens when none of them match. It is left out when the tokens are far apart. You can turn it off with <strong>Add a close-up when tokens are small on the map</strong>.</p>
 		<p>The message also lists how far the 10 nearest tokens are from the one whose turn it is. The picture shows the distance next to the name of every token. Distances use the grid scale and measurement of your scene. On a square grid, large tokens are measured from their nearest square. On a hex grid, it is from middle to middle. Elevation is not included. There are no distances when players can't see the token whose turn it is, when several tokens share the turn, or on isometric grids. Tokens without a text label only have their distance on the picture.</p>
 		<p>Hidden tokens and everything in the fog are left out. This only works with Owlbear's own fog. Nothing is posted for scenes with Dynamic Fog or Smoke &amp; Spectre, or when something in the scene can't be read. The extension then says why. Pictures are close to what players see in Owlbear, but not an exact copy. When fog shapes overlap, the picture can show less than Owlbear does.</p>
 
 		<h2 id="names">Match names</h2>
-		<p>A token is matched by its <strong>text label</strong>, the text shown with the token on the map. Capitals and spaces don't matter, so "Goblin 1" matches "goblin1". If you rename a token during combat, it is checked again after a moment.</p>
+		<p>A token is matched by its <strong>text label</strong>, the text shown with the token on the map. Capitals and spaces don't matter, so "Goblin 1" matches "goblin1". If you rename a token during combat, it is checked again after a moment. The same goes for tokens you add.</p>
 		<p>If the names differ, the GM can link them under <strong>Name Links</strong> in the extension: the Avrae combatants are on the left, and you choose the Owlbear token on the right. Links are saved in the room and also work in later combats. Tokens that share a name all show the same combatant.</p>
+		<p id="missing">Combatants without a matching token get a crossed-out map pin in the initiative list and an orange choice under Name Links. Only the GM sees this. The mark disappears when you rename, add or link a token. Dead combatants, creatures at 0 HP and groups that Avrae shows as one line are not marked. Something without a token of its own, like a lair action, is marked too, and you can ignore that.</p>
 
 		<h2 id="buttons">Buttons</h2>
 		<dl>

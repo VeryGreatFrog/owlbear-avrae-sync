@@ -1,12 +1,21 @@
 import { app } from "../app/app.js";
 import { broadcastInit, getIO } from "../app/socket.js";
 import { collections, trackedMessageCache } from "./database.js";
-import { readInitiative, toResponse } from "./initiative.js";
+import { isLikelyPlayer, readInitiative, toResponse } from "./initiative.js";
 // Changes build on the state before them, so they have to run one at a time
 let changeQueue = Promise.resolve();
 const enqueue = async (change) => {
     changeQueue = changeQueue.then(change).catch(error => console.log("Could not change the initiative: ", error));
     return changeQueue;
+};
+const turnListeners = [];
+/** Run something when the turn changes in a combat */
+export const onTurn = (listener) => {
+    turnListeners.push(listener);
+};
+const describeTurn = ({ round, combatants }) => {
+    const names = combatants.filter(({ isCurrentTurn }) => isCurrentTurn).map(({ name }) => name);
+    return names.length > 0 ? JSON.stringify([round, ...names]) : "";
 };
 /** Start tracking a pinned initiative message, in place of the one before it in this channel */
 export async function insertInit(channelId, channelName, categoryName, messageId, guildId, content) {
@@ -19,7 +28,7 @@ export async function insertInit(channelId, channelName, categoryName, messageId
         const previous = known.find(init => init.endedAt === undefined);
         const state = readInitiative(content, previous ? getState(previous) : undefined);
         console.log("database", "Adding new initiative to collection");
-        await collections.activeInits?.insertOne({ channelId, content, messageId, channelName, categoryName, guildId, lastUpdated: Date.now(), state });
+        await collections.activeInits?.insertOne({ channelId, content, messageId, channelName, categoryName, guildId, lastUpdated: Date.now(), state, controllers: previous?.controllers });
         trackedMessageCache.add(messageId);
         await collections.activeInits?.deleteMany({ _id: { $in: known.map(init => init._id) } });
         known.filter(init => init.messageId !== messageId).forEach(init => trackedMessageCache.delete(init.messageId));
@@ -32,8 +41,13 @@ export async function updateInit(messageId, content) {
         const current = await collections.activeInits?.findOne(active);
         if (!current)
             return;
-        await collections.activeInits?.updateMany(active, { $set: { content, state: readInitiative(content, getState(current)) } });
+        const before = getState(current);
+        const state = readInitiative(content, before);
+        await collections.activeInits?.updateMany(active, { $set: { content, state } });
         broadcastInit(current.channelId);
+        const turn = describeTurn(state);
+        if (turn !== "" && turn !== describeTurn(before))
+            turnListeners.forEach(listener => listener(current.channelId));
     });
 }
 /**
@@ -47,10 +61,19 @@ export async function endInit(channelId, saidInId) {
         const current = await collections.activeInits?.findOne({ channelId, endedAt: { $exists: false } });
         if (!current || BigInt(current.messageId) > BigInt(saidInId))
             return;
-        await collections.activeInits?.updateMany({ messageId: current.messageId }, { $set: { endedAt: Date.now(), content: "" }, $unset: { state: "" } });
+        await collections.activeInits?.updateMany({ messageId: current.messageId }, { $set: { endedAt: Date.now(), content: "" }, $unset: { state: "", controllers: "" } });
         trackedMessageCache.delete(current.messageId);
         broadcastInit(channelId);
         getIO().emit("updateGuild", current.guildId);
+    });
+}
+/** Remember who has which combatant, until the combat ends */
+export async function learnControllers(channelId, controllers) {
+    return enqueue(async () => {
+        const active = { channelId, endedAt: { $exists: false } };
+        const known = (await collections.activeInits?.findOne(active))?.controllers ?? [];
+        const names = controllers.map(({ name }) => name);
+        await collections.activeInits?.updateOne(active, { $set: { controllers: [...known.filter(({ name }) => !names.includes(name)), ...controllers] } });
     });
 }
 /** Stop tracking a message which was unpinned. That does not mean the combat ended, so the tokens stay as they are. */
@@ -68,7 +91,17 @@ export async function getActiveTurn(channelId) {
     if (!current)
         return undefined;
     const { round = 0, combatants } = getState(current);
-    return { round, names: combatants.filter(({ isCurrentTurn }) => isCurrentTurn).map(({ name }) => name) };
+    return {
+        round,
+        names: combatants.filter(({ isCurrentTurn }) => isCurrentTurn).map(({ name }) => name),
+        guildId: current.guildId,
+        messageId: current.messageId,
+        // Only who is listed by name in the message, which everyone in the channel can read
+        combatants: combatants
+            .filter(({ groupSize, isHidden }) => groupSize === undefined && !isHidden)
+            .map(combatant => ({ name: combatant.name, isPlayer: isLikelyPlayer(combatant) })),
+        controllers: current.controllers ?? []
+    };
 }
 // @ts-expect-error Shut up
 app.get("/api/getInit/:id", async (req, res) => {
