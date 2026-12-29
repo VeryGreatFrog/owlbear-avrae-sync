@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import IconConfirm from "~icons/lucide/check";
+import IconWaiting from "~icons/lucide/hourglass";
 import IconChannel from "~icons/lucide/message-square";
 import IconEdit from "~icons/lucide/pencil";
+import IconLive from "~icons/lucide/radio";
 import IconServer from "~icons/lucide/server";
 import IconDisconnected from "~icons/lucide/unplug";
 import room from "../managers/ChannelConnection";
+import tokenManager from "../managers/TokenManager";
 import { socket } from "../socket";
+import { useHasGM } from "../useHasGM";
 import { useIsGM } from "../useIsGM";
 
 /** What the backend knows about a server, see backend/src/discord-bot/events/ready.ts */
@@ -21,6 +25,7 @@ interface GuildData {
 }
 
 const isGM = useIsGM();
+const hasOtherGM = useHasGM();
 
 // What is in the input, which is only saved in the room once it is confirmed
 const guildId = ref(room.guildId);
@@ -47,6 +52,7 @@ const loadGuild = () => {
 };
 const saveGuild = async () => {
 	isEditingGuild.value = false;
+	guildData.value = undefined;
 	await room.setGuild(guildId.value);
 	loadGuild();
 };
@@ -134,15 +140,46 @@ const problem = computed(() => {
 			: "There is no active combat in this server. Start one in Discord with !init begin, then choose its channel or thread here."
 	} as const;
 });
+
+/** How the connected combat is followed, when nothing is missing */
+const connection = computed(() => {
+	if (connectedName.value === undefined) {
+		return {
+			type: "waiting",
+			icon: IconWaiting,
+			title: "Waiting for a combat",
+			help: "It shows up by itself after !init begin in this channel."
+		} as const;
+	}
+	// The combat is known in Discord, but could not be fetched yet
+	if (tokenManager.combatStatus !== "active")
+		return { type: "waiting", icon: IconWaiting, title: "Loading the combat...", help: undefined } as const;
+	// Only the extension of a GM draws on the tokens
+	if (!isGM.value && !hasOtherGM.value) {
+		return {
+			type: "waiting",
+			icon: IconWaiting,
+			title: "Waiting for the GM",
+			help: "The initiative below is live, but tokens only update while the GM is in the room."
+		} as const;
+	}
+	return { type: "live", icon: IconLive, title: "Live: following this combat", help: undefined } as const;
+});
 </script>
 
 <template>
-	<section v-if="!isLoadingGuild || !isOnline" class="connection" :class="{ disconnected: problem }">
-		<div v-if="problem" class="problem" role="status">
+	<section v-if="!isLoadingGuild || !isOnline || guildData" class="connection" :class="problem ? 'disconnected' : connection.type">
+		<div v-if="problem" class="status" role="status">
 			<h2><IconDisconnected /> {{ problem.title }}</h2>
 			<p>
 				{{ problem.help }}
 				<a v-if="isGM && problem.type === 'server'" href="/help.html#install" target="_blank">How to set it up</a>
+			</p>
+		</div>
+		<div v-else class="status" role="status">
+			<h2><component :is="connection.icon" /> {{ connection.title }}</h2>
+			<p v-if="connection.help" class="muted">
+				{{ connection.help }}
 			</p>
 		</div>
 		<div class="row">
@@ -170,7 +207,7 @@ const problem = computed(() => {
 			<template v-if="!isEditingChannel && !(isGM && room.channelId === '' && hasCombats)">
 				<span v-if="connectedName" class="value">{{ connectedName }}</span>
 				<span v-else-if="room.channelId === ''" class="value muted">None</span>
-				<span v-else class="value">{{ waitingName }} <span class="muted">(waiting for the next combat)</span></span>
+				<span v-else class="value">{{ waitingName }}</span>
 				<button v-if="isGM && (hasCombats || room.channelId !== '')" type="button" class="quiet icon" title="Change channel" aria-label="Change channel" @click="isEditingChannel = true">
 					<IconEdit />
 				</button>
@@ -232,7 +269,11 @@ const problem = computed(() => {
 	background-color: color-mix(in srgb, var(--warning) 10%, transparent);
 }
 
-.problem {
+.live {
+	background-color: color-mix(in srgb, var(--success) 10%, transparent);
+}
+
+.status {
 	display: grid;
 	gap: 0.25rem;
 	margin-bottom: 0.375rem;
@@ -242,7 +283,6 @@ const problem = computed(() => {
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;
-		color: var(--warning);
 	}
 
 	svg {
@@ -251,6 +291,30 @@ const problem = computed(() => {
 
 	a {
 		color: var(--accent);
+	}
+}
+
+.disconnected h2 {
+	color: var(--warning);
+}
+
+.live h2 {
+	color: var(--success);
+
+	svg {
+		animation: pulse 2s ease-in-out infinite;
+	}
+}
+
+@keyframes pulse {
+	50% {
+		opacity: 0.4;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.live h2 svg {
+		animation: none;
 	}
 }
 

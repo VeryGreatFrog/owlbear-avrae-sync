@@ -1,9 +1,13 @@
 import type { Image, Item } from "@owlbear-rodeo/sdk";
-import OBR, { isImage } from "@owlbear-rodeo/sdk";
+import OBR, { isImage, isLine } from "@owlbear-rodeo/sdk";
 
-import { getPluginId } from "../helper";
+import { getPluginId, isPlayerGM } from "../helper";
+import { getCellMiddles } from "./Distances";
+import { isDrawing, isInside, matchesBounds } from "./MapOutlines";
+import { MapUnavailableError } from "./MapScene";
 import nameLinks, { getTokenName } from "./NameLinks";
-import tokenManager from "./TokenManager";
+import { createSightCheck } from "./PlayerSight";
+import tokenManager, { isCharacterToken } from "./TokenManager";
 
 /** Avrae reads what is between quotes as one name, in which a quote needs a backslash */
 const toArgument = (name: string) => `-t "${name.replaceAll("\"", "\\\"")}"`;
@@ -33,9 +37,9 @@ const openCopyWindow = async (text: string, note: string, anchorElementId: strin
 	});
 };
 
-const copyTargets = async (items: Item[], elementId: string) => {
+/** Copy the combatants of these tokens. The remark is shown with the result. */
+const copyTargets = async (tokens: Image[], elementId: string, remark = "") => {
 	try {
-		const tokens = items.filter((item): item is Image => isImage(item));
 		const combatants = await tokenManager.fetchCombatants();
 		const names = Object.keys(combatants);
 		if (names.length === 0) {
@@ -54,7 +58,10 @@ const copyTargets = async (items: Item[], elementId: string) => {
 				targets.add(name);
 		}
 
-		const note = skipped.size > 0 ? `Left out, as no single combatant matches: ${[...skipped].join(", ")}.` : "";
+		const note = [
+			skipped.size > 0 ? `Left out, as no single combatant matches: ${[...skipped].join(", ")}.` : "",
+			remark
+		].filter(part => part !== "").join(" ");
 		if (targets.size === 0) {
 			await OBR.notification.show("None of these tokens match a combatant. You can link them under Name Links.", "WARNING");
 			return;
@@ -72,13 +79,73 @@ const copyTargets = async (items: Item[], elementId: string) => {
 	}
 };
 
+// How far outside of an area the middle of a cell can be, in cells, as the edge often runs exactly through it
+const edgeTolerance = 0.05;
+
+/** The tokens inside any of these drawings, or nothing when a drawing can't be read. A token is inside when the middle of one of its cells is. */
+const findTokensInside = async (items: Item[]) => {
+	const { scene } = OBR;
+	const [dpi, type, allTokens] = await Promise.all([scene.grid.getDpi(), scene.grid.getType(), scene.items.getItems(isCharacterToken)]);
+	// A line has no inside
+	const areas = items.filter(isDrawing).filter(item => !isLine(item));
+	const areRead = await Promise.all(areas.map(async item => matchesBounds(item, await scene.items.getItemBounds([item.id]), dpi * 0.1)));
+	if (areas.length === 0 || areRead.includes(false))
+		return undefined;
+	return allTokens.filter(token =>
+		getCellMiddles(token, dpi, type).some(middle => areas.some(area => isInside(area, middle, dpi * edgeTolerance))));
+};
+
+const copyTargetsInside = async (items: Item[], elementId: string) => {
+	try {
+		const isGM = await isPlayerGM();
+		// Do this first, so that the answer in a scene with other fog says nothing about the tokens
+		const canSee = isGM ? () => true : await createSightCheck();
+		const tokens = (await findTokensInside(items))?.filter(canSee);
+		if (tokens === undefined) {
+			await OBR.notification.show("This drawing can't be used as an area. Use a shape like a circle, triangle or rectangle.", "WARNING");
+			return;
+		}
+		if (tokens.length === 0) {
+			await OBR.notification.show("There are no tokens in this area.", "INFO");
+			return;
+		}
+		// Only a GM can get these, and everyone in the channel can read the command
+		const hidden = tokens.filter(({ visible }) => !visible).map(token => getTokenName(token) || "Unnamed token");
+		await copyTargets(tokens, elementId, hidden.length > 0 ? `Hidden from players: ${[...new Set(hidden)].join(", ")}.` : "");
+	}
+	catch (error) {
+		if (error instanceof MapUnavailableError) {
+			await OBR.notification.show("Only the GM can copy targets from an area in this scene, because of its fog. You can still select tokens yourself.", "WARNING");
+			return;
+		}
+		console.error("Could not find the targets in the area", error);
+		await OBR.notification.show("Could not copy the targets.", "ERROR");
+	}
+};
+
 /** Add the button to the menu of selected character tokens, for everyone in the room */
-export const initCopyTargets = async () => OBR.contextMenu.create({
+const addTokenButton = async () => OBR.contextMenu.create({
 	id: getPluginId("copyTargets"),
 	icons: [{
 		icon: "/icons/targets.svg",
 		label: "Copy Avrae targets",
 		filter: { every: [{ key: "layer", value: "CHARACTER" }, { key: "type", value: "IMAGE" }] }
 	}],
-	onClick: ({ items }, elementId) => void copyTargets(items, elementId)
+	onClick: ({ items }, elementId) => void copyTargets(items.filter(isImage), elementId)
 });
+
+/** Add the button to the menu of selected drawings, for everyone in the room */
+const addAreaButton = async () => OBR.contextMenu.create({
+	id: getPluginId("copyAreaTargets"),
+	icons: [{
+		icon: "/icons/targets.svg",
+		label: "Copy Avrae targets inside",
+		filter: { every: [{ key: "layer", value: "DRAWING" }, { key: "type", value: "LINE", operator: "!=" }] }
+	}],
+	onClick: ({ items }, elementId) => void copyTargetsInside(items, elementId)
+});
+
+export const initCopyTargets = async () => {
+	await addTokenButton();
+	await addAreaButton();
+};

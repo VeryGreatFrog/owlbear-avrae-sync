@@ -3,7 +3,7 @@ import type { CombatantData } from "../types";
 import type { MarkerKind } from "./Markers";
 import OBR from "@owlbear-rodeo/sdk";
 import { getMarker } from "./Markers";
-import { buildArmorClassToken, buildConditionTokens, buildCurrentTurnToken, buildHealthStatusToken, buildHealthToken } from "./TokenCreators";
+import { buildArmorClassToken, buildConditionTokens, buildCurrentTurnToken, buildDownedMarker, buildHealthStatusToken, buildHealthToken, isDowned } from "./TokenCreators";
 
 /** What has to change in the scene */
 export interface Changes {
@@ -14,7 +14,7 @@ export interface Changes {
 
 /** Whether anything which is drawn on the token is different */
 export const hasChanged = (combatant: CombatantData, cached?: CombatantData) =>
-	(["hp", "maxHp", "thp", "hpStatus", "ac", "conditions", "isCurrentTurn", "isHidden"] as const).some(key => combatant[key] !== cached?.[key]);
+	(["hp", "maxHp", "thp", "hpStatus", "ac", "conditions", "isCurrentTurn", "isHidden", "isPlayer"] as const).some(key => combatant[key] !== cached?.[key]);
 
 /**
  * Draw what changed about a combatant on its token
@@ -53,6 +53,8 @@ export const updateMarkers = async (item: Image, combatant: CombatantData, cache
 		else if (cached?.hpStatus !== undefined && cached.hpStatus !== "")
 			remove("isHealthStatus");
 	}
+	if (isDowned(combatant) !== (cached !== undefined && isDowned(cached)))
+		replace("isDowned", isDowned(combatant) ? buildDownedMarker(item, boundingBox, sceneDpi) : []);
 	// Without an AC, always check that no marker is left, as it should not stay on a creature
 	if (ac === undefined)
 		remove("isArmorClass");

@@ -152,6 +152,31 @@ export const getOutline = (item: Drawing): Outline => {
 	return { contours: [traceCurve(item.points, item.style.tension, isClosed)], isClosed, fillRule: "nonzero" };
 };
 
+/** Whether a point on the map is inside a drawing. A shape which is not closed counts as if it were. The edge counts too, with some tolerance. */
+export const isInside = (item: Drawing, { x, y }: Vector2, tolerance: number) => {
+	const { contours, fillRule } = getOutline(item);
+	const place = toMap(item);
+	let winding = 0;
+	let crossings = 0;
+	for (const contour of contours) {
+		const points = contour.map(place);
+		for (const [index, a] of points.entries()) {
+			const b = points[(index + 1) % points.length];
+			const [width, height] = [b.x - a.x, b.y - a.y];
+			const along = ((x - a.x) * width + (y - a.y) * height) / (width ** 2 + height ** 2 || 1);
+			const nearest = Math.min(1, Math.max(0, along));
+			if (Math.hypot(a.x + width * nearest - x, a.y + height * nearest - y) <= tolerance)
+				return true;
+			// Count the edges to the right of the point
+			if ((a.y <= y) !== (b.y <= y) && a.x + (y - a.y) / height * width > x) {
+				crossings++;
+				winding += height > 0 ? 1 : -1;
+			}
+		}
+	}
+	return fillRule === "evenodd" ? crossings % 2 !== 0 : winding !== 0;
+};
+
 /** All points of a drawing on the map */
 export const getMapPoints = (item: Drawing) => getOutline(item).contours.flat().map(toMap(item));
 

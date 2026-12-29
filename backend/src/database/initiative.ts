@@ -245,13 +245,13 @@ export const readInitiative = (content: string, previous?: InitiativeState): Ini
 export const isLikelyPlayer = ({ name, maxHp, group }: TrackedCombatant) =>
 	maxHp !== undefined && maxHp > 0 && group === undefined && !/\d$/.test(name);
 
-/** The initiative as the extension gets it. The AC is only included for player characters. */
+/** The initiative as the extension gets it. The AC is only included for player characters, which are marked as such. */
 export const toResponse = ({ round, combatants, notesHidden, nearlyFull }: InitiativeState) => ({
 	round,
 	combatants: Object.fromEntries(combatants.map((tracked) => {
 		const { notes, notesRound, ac, ...combatant } = tracked;
 		const shown = isLikelyPlayer(tracked)
-			? { ...combatant, ac }
+			? { ...combatant, ac, isPlayer: true }
 			: combatant;
 		return [combatant.name, shown];
 	})),

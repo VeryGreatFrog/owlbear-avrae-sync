@@ -7,14 +7,22 @@ import IconResync from "~icons/lucide/refresh-cw";
 import ChannelSelector from "./components/ChannelSelector.vue";
 import InitiativeList from "./components/InitiativeList.vue";
 import MapInDiscord from "./components/MapInDiscord.vue";
+import MovementList from "./components/MovementList.vue";
 import NameLinks from "./components/NameLinks.vue";
 import ShortenedNotice from "./components/ShortenedNotice.vue";
 import room from "./managers/ChannelConnection";
 import { showCurrentTurn } from "./managers/CurrentTurn";
+import { clearMovement } from "./managers/Movement";
 import tokenManager from "./managers/TokenManager";
 import { useIsGM } from "./useIsGM";
 
 const isGM = useIsGM();
+
+/** Remove everything from the map. With `stop`, also disconnect the channel. */
+const clear = async (stop = false) => {
+	await clearMovement();
+	await tokenManager.clear(stop);
+};
 </script>
 
 <template>
@@ -33,13 +41,14 @@ const isGM = useIsGM();
 			<button type="button" :disabled="room.channelId === ''" @click="tokenManager.forceUpdate()">
 				<IconResync /> Force a resync
 			</button>
-			<button type="button" @click="tokenManager.clear()">
+			<button type="button" @click="clear()">
 				<IconClear /> Clear
 			</button>
-			<button type="button" @click="tokenManager.clear(true)">
+			<button type="button" @click="clear(true)">
 				<IconStop /> Clear & Stop
 			</button>
 		</section>
+		<MovementList />
 		<InitiativeList />
 		<NameLinks />
 		<MapInDiscord v-if="isGM" />

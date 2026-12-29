@@ -8,6 +8,8 @@ export interface CombatantData {
 	thp?: number;
 	/** Left out for everyone who may not be a player character */
 	ac?: number;
+	/** Whether this is most likely a player character, as Avrae does not say so */
+	isPlayer?: boolean;
 	conditions?: string;
 	isCurrentTurn?: boolean;
 

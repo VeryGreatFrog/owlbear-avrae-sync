@@ -18,7 +18,7 @@ const layers: Layer[] = ["MAP", "GRID", "DRAWING", "PROP", "MOUNT", "CHARACTER",
 const background = "#1b1b1f";
 
 /** Whether players can see an item. Something on a hidden token is hidden as well, whatever it says itself. */
-const isVisible = (item: Item, items: Map<string, Item>) => {
+export const isVisible = (item: Item, items: Map<string, Item>) => {
 	const checked = new Set<string>();
 	let current: Item | undefined = item;
 	while (current?.visible) {

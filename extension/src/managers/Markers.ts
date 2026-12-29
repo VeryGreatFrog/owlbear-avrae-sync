@@ -4,7 +4,7 @@ import { getPluginId, isPlainObject } from "../helper";
 // Everything which is drawn on tokens has this in its metadata, also in rooms from before
 const markerKey = getPluginId("metadata");
 
-export type MarkerKind = "isHealth" | "isHealthStatus" | "isArmorClass" | "isCondition" | "isCurrentTurn";
+export type MarkerKind = "isHealth" | "isHealthStatus" | "isDowned" | "isArmorClass" | "isCondition" | "isCurrentTurn";
 
 /** The metadata for something which is drawn on a token */
 export const createMarker = (kind: MarkerKind, extra: { deadCombatant?: string } = {}) => ({ [markerKey]: { [kind]: true, ...extra } });

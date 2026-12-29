@@ -21,6 +21,15 @@ const getCells = ({ position, rotation, scale, image, grid }: Image, dpi: number
 	return { middle, x: [middle.x - halfWidth, middle.x + halfWidth], y: [middle.y - halfHeight, middle.y + halfHeight] };
 };
 
+/** The middle of every grid cell which a token stands on. On other grids than a square one, just the middle of the token. */
+export const getCellMiddles = (token: Image, dpi: number, type: GridType): Vector2[] => {
+	const { middle, x: [minX, maxX], y: [minY, maxY] } = getCells(token, dpi);
+	if (type !== "SQUARE")
+		return [middle];
+	const toSteps = (min: number, max: number) => Array.from({ length: Math.round((max - min) / dpi) + 1 }, (_, index) => min + index * dpi);
+	return toSteps(minX, maxX).flatMap(x => toSteps(minY, maxY).map(y => ({ x, y })));
+};
+
 /** The places in two ranges which are closest to each other */
 const getNearest = ([minA, maxA]: number[], [minB, maxB]: number[]) => {
 	if (maxA < minB)
@@ -44,30 +53,67 @@ const getPoints = (from: Image, to: Image, dpi: number, type: GridType): [Vector
 export const formatDistance = (cells: number, { parsed: { multiplier, unit, digits } }: GridScale) =>
 	`${Number((cells * multiplier).toFixed(digits))} ${unit.trim()}`.trim();
 
+/** Get what is needed to measure in this scene, or nothing on a grid where that is not possible */
+const readMeasurement = async () => {
+	const { grid } = OBR.scene;
+	const [dpi, type, scale] = await Promise.all([grid.getDpi(), grid.getType(), grid.getScale()]);
+	// On these grids a cell is not as wide or high as the grid size, so there is nothing to compare with
+	if (type === "ISOMETRIC" || type === "DIMETRIC")
+		return undefined;
+
+	// Owlbear does not say if its distances are in cells or in the unit of the scale, so compare them with one cell
+	const start = await grid.snapPosition({ x: 0, y: 0 }, 1, false, true);
+	const next = type === "HEX_HORIZONTAL" ? { x: start.x, y: start.y + dpi } : { x: start.x + dpi, y: start.y };
+	const oneCell = await grid.getDistance(start, next);
+	if (!(oneCell > 0))
+		return undefined;
+	/** The distance in cells */
+	const measure = async (from: Vector2, to: Vector2) => await grid.getDistance(from, to) / oneCell;
+	const format = (cells: number) => formatDistance(cells, scale);
+	return { dpi, type, measure, format };
+};
+
 /** How far tokens are from another one, by item ID, with the measurement and scale of the scene. Without elevation, as Owlbear does not have that. */
 export const measureDistances = async (from: Image, others: Image[]): Promise<Map<string, string>> => {
 	try {
-		const { grid } = OBR.scene;
-		const [dpi, type, scale] = await Promise.all([grid.getDpi(), grid.getType(), grid.getScale()]);
-		// On these grids a cell is not as wide or high as the grid size, so there is nothing to compare with
-		if (type === "ISOMETRIC" || type === "DIMETRIC")
+		const measurement = await readMeasurement();
+		if (!measurement)
 			return new Map();
-
-		// Owlbear does not say if its distances are in cells or in the unit of the scale, so compare them with one cell
-		const start = await grid.snapPosition({ x: 0, y: 0 }, 1, false, true);
-		const next = type === "HEX_HORIZONTAL" ? { x: start.x, y: start.y + dpi } : { x: start.x + dpi, y: start.y };
-		const oneCell = await grid.getDistance(start, next);
-		if (!(oneCell > 0))
-			return new Map();
-
-		return new Map(await Promise.all(others.map(async (other) => {
-			const distance = await grid.getDistance(...getPoints(from, other, dpi, type));
-			return [other.id, formatDistance(distance / oneCell, scale)] as const;
-		})));
+		const { dpi, type, measure, format } = measurement;
+		return new Map(await Promise.all(others.map(async other =>
+			[other.id, format(await measure(...getPoints(from, other, dpi, type)))] as const)));
 	}
 	catch (error) {
 		// The map is still useful without distances
 		console.error("Could not measure the distances", error);
 		return new Map();
 	}
+};
+
+export interface MeasuredPath {
+	/** The middle of the token at every stop */
+	points: Vector2[];
+	/** The length of every segment, or nothing when that can't be measured */
+	distances: (string | undefined)[];
+	total?: string;
+}
+
+/** Measure the straight lines between the places where a token was, from middle to middle */
+export const measurePath = async (token: Image, path: Vector2[]): Promise<MeasuredPath> => {
+	const dpi = await OBR.scene.grid.getDpi();
+	const points = path.map(position => getCells({ ...token, position }, dpi).middle);
+	const segments = points.slice(1).map((to, index) => [points[index], to] as const);
+	try {
+		const measurement = await readMeasurement();
+		if (measurement) {
+			const { measure, format } = measurement;
+			const cells = await Promise.all(segments.map(async ([from, to]) => measure(from, to)));
+			return { points, distances: cells.map(format), total: format(cells.reduce((sum, value) => sum + value, 0)) };
+		}
+	}
+	catch (error) {
+		// The lines are still useful without distances
+		console.error("Could not measure the movement", error);
+	}
+	return { points, distances: segments.map(() => undefined) };
 };

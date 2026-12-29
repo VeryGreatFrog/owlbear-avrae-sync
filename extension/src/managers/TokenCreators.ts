@@ -1,4 +1,5 @@
 import type { BoundingBox, Image, Item, Metadata, PathCommand, TextContent } from "@owlbear-rodeo/sdk";
+import type { CombatantData } from "../types";
 import { buildImage, buildPath, buildText, Command } from "@owlbear-rodeo/sdk";
 import { capitalizeFirstLetter } from "../helper";
 import { buildDeadMarkerCommands } from "./DeadMarkerShape";
@@ -184,6 +185,69 @@ export const buildDeadMarker = (item: Image, boundingBox: BoundingBox, combatant
 		.strokeOpacity(1)
 		.strokeWidth(size * 0.015)
 		.build();
+};
+
+/** Whether a player character is at 0 HP. Creatures die at that point, and Avrae does not say when a player character does. */
+export const isDowned = ({ isPlayer, hp, maxHp }: CombatantData) => isPlayer === true && Boolean(maxHp) && (hp ?? 0) <= 0;
+
+/** The outline of a heart with the given width and height, centered on 0,0 */
+const heartCommands = (size: number): PathCommand[] => {
+	const at = (value: number) => value * size;
+	return [
+		[Command.MOVE, 0, at(0.5)],
+		[Command.CUBIC, at(-0.2), at(0.32), at(-0.5), at(0.12), at(-0.5), at(-0.18)],
+		[Command.CUBIC, at(-0.5), at(-0.52), at(-0.12), at(-0.56), 0, at(-0.26)],
+		[Command.CUBIC, at(0.12), at(-0.56), at(0.5), at(-0.52), at(0.5), at(-0.18)],
+		[Command.CUBIC, at(0.5), at(0.12), at(0.2), at(0.32), 0, at(0.5)],
+		[Command.CLOSE]
+	];
+};
+
+/** The line of a heartbeat across a heart of the same size */
+const heartbeatCommands = (size: number): PathCommand[] =>
+	[[-0.5, 0], [-0.18, 0], [-0.07, -0.2], [0.07, 0.2], [0.18, 0], [0.5, 0]].map(([x, y], index): PathCommand =>
+		[index === 0 ? Command.MOVE : Command.LINE, x * size, y * size - size * 0.04]);
+
+/** A dark token with a white heart on it, for someone who is down but not dead */
+export const buildDownedMarker = (item: Image, boundingBox: BoundingBox, sceneDpi: number): Item[] => {
+	const { width, height } = getTokenSize(item, sceneDpi);
+	const size = Math.min(width, height);
+	const heartSize = size * 0.46;
+
+	const buildPart = (commands: PathCommand[]) => buildPath()
+		.name(`${item.text.plainText}: Downed Marker`)
+		.attachedTo(item.id)
+		.metadata(createMarker("isDowned"))
+		.visible(item.visible)
+		.locked(true)
+		// Clicks should reach the token below it
+		.disableHit(true)
+		.layer("ATTACHMENT")
+		.position(getCenter(boundingBox))
+		.commands(commands);
+
+	const shade = buildPart(roundedRect(-size / 2, -size / 2, size, size, size / 2, size / 2))
+		.fillColor("#10131f")
+		.fillOpacity(0.55)
+		.strokeOpacity(0)
+		.strokeWidth(0)
+		.build();
+	const heart = buildPart(heartCommands(heartSize))
+		.fillColor("white")
+		.fillOpacity(0.95)
+		.strokeColor("black")
+		.strokeOpacity(1)
+		.strokeWidth(size * 0.015)
+		.zIndex(shade.zIndex + 1)
+		.build();
+	const heartbeat = buildPart(heartbeatCommands(heartSize))
+		.fillOpacity(0)
+		.strokeColor("#10131f")
+		.strokeOpacity(1)
+		.strokeWidth(size * 0.03)
+		.zIndex(shade.zIndex + 2)
+		.build();
+	return [shade, heart, heartbeat];
 };
 
 /** Avrae only shows a status instead of numbers for private combatants, which are the creatures of the DM */

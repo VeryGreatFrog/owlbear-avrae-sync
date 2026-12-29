@@ -10,7 +10,7 @@ import nameLinks, { getTokenName, normalizeName } from "./NameLinks";
 import { buildDeadMarker, isDead } from "./TokenCreators";
 import { hasChanged, updateMarkers } from "./TokenMarkers";
 
-const isCharacterToken = (item: Item): item is Image => item.layer === "CHARACTER" && isImage(item);
+export const isCharacterToken = (item: Item): item is Image => item.layer === "CHARACTER" && isImage(item);
 
 // How long to wait after a change, so that typing a name or dragging a corner does not cause an update per step
 const redrawDelayMs = 1000;

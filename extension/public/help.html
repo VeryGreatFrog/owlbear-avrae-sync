@@ -267,6 +267,11 @@
 					combatant with the same name joins, or when you press <strong>Clear</strong>.
 				</li>
 				<li>
+					<strong>Down:</strong> a white heart on a darkened token, for player characters at 0 HP. It disappears when
+					they are healed. Avrae doesn't show death saves in the initiative, so a character who died keeps the heart.
+					Who counts as a player character is decided in the same way as for the armor class below.
+				</li>
+				<li>
 					<strong>Armor class:</strong> a small shield in the top right corner of the token, only for player characters.
 					Avrae doesn't say who is one, so combatants with hidden health, in a group, or with a name that ends in a
 					number don't get a shield. A creature you add with <code>-h True</code> and a name of its own does get one, as
@@ -278,6 +283,10 @@
 					effect gets a badge with its first letters, like "TC" for Tasha's Caustic Brew.
 				</li>
 				<li><strong>Current turn:</strong> an arrow above the token whose turn it is.</li>
+				<li>
+					<strong>Movement:</strong> dashed lines along the moves of that token this turn, with the distances. See
+					<a href="#movement">Movement</a>.
+				</li>
 			</ul>
 
 			<h2 id="install">Install</h2>
@@ -343,12 +352,14 @@
 					listed. Combats in threads and forum posts work too, and are listed under the name of their channel.
 				</li>
 				<li>
-					The tokens are filled in right away and follow every change in Avrae, as long as the GM has the room open.
+					The top of the extension turns green and says <strong>Live</strong>. The tokens are filled in right away and
+					follow every change in Avrae, as long as the GM has the room open.
 					When a combatant leaves the combat, its token is cleared, except for the X on a dead creature.
 				</li>
 				<li>
 					After <code>!init end</code>, the tokens are cleared, except for the X on dead creatures. The channel stays
-					connected, so the next combat you start there shows up by itself.
+					connected, so the next combat you start there shows up by itself. Until then the extension says
+					<strong>Waiting for a combat</strong>.
 				</li>
 			</ol>
 
@@ -362,12 +373,49 @@
 				spot a typo before the fight starts. See <a href="#missing">Match names</a>. Players don't see this mark.
 			</p>
 
+			<h3 id="movement">Movement</h3>
+			<p>
+				Every time the token whose turn it is stops somewhere, that move becomes a segment with its own distance. The
+				last one also shows the total. So move in steps to count the way around a corner, as each segment is a straight
+				line. In a group, each token has its own segments. It counts from the moment the GM's open extension sees the
+				turn, and the GM has to keep the room open.
+			</p>
+			<p>To take back a move, which also puts the token back:</p>
+			<ul>
+				<li>Right-click the token and choose <strong>Undo last move</strong>. You can repeat this.</li>
+				<li>
+					Or open the extension. Under <strong>Movement</strong>, click a distance to undo that move and every move
+					after it. The first one brings you back to where the turn started.
+				</li>
+			</ul>
+			<p>
+				Players can do this for tokens they made or moved themselves, if they may move them. The GM can do it for every
+				token whose turn it is, and put a whole group back with <strong>Undo all</strong>. Dragging a token back
+				yourself counts as another move.
+			</p>
+			<p>
+				Players always see the segments of their own tokens and tokens they were the last to move. For others, they only
+				see them when the token is not hidden and none of its stops are in the fog. With Dynamic Fog or Smoke &amp;
+				Spectre, they only see their own. On isometric grids there are lines without distances.
+			</p>
+
 			<h3 id="targets">Target tokens in Avrae</h3>
 			<p>
 				Select the tokens you want to hit, right-click one and choose <strong>Copy Avrae targets</strong>. Paste the
 				result behind your command, for example <code>!cast fireball -t "GO1" -t "OR2"</code>. If your browser doesn't
 				allow copying from the map, a small window opens with a Copy button. Tokens that don't match a single combatant
 				are left out, and you see which ones.
+			</p>
+			<p>
+				For an area, such as a fireball, draw a circle, triangle, rectangle or other shape with Owlbear's drawing tool.
+				Right-click it and choose <strong>Copy Avrae targets inside</strong>. On a square grid, a token counts when the
+				middle of at least one of its squares is inside. On other grids, it is the middle of the token. Lines, rulers
+				and special effects of other extensions don't work as an area.
+			</p>
+			<p>
+				Players don't get tokens that are hidden or partly in the fog. In scenes with Dynamic Fog or Smoke &amp;
+				Spectre, only the GM can use an area. The GM does get hidden tokens, and sees which ones they are before
+				pasting.
 			</p>
 
 			<h2 id="map">Map in Discord</h2>
@@ -471,8 +519,9 @@
 				<dd>Fetches the initiative again and redraws every matching token.</dd>
 				<dt>Clear</dt>
 				<dd>
-					Removes all health bars, armor classes, conditions, turn markers and the X on dead creatures from the scene.
-					Press <strong>Force a resync</strong> to bring them back for everyone who is still in the combat.
+					Removes all health bars, armor classes, conditions, turn markers, hearts, movement and the X on dead creatures
+					from the scene. Tokens stay where they are. Press <strong>Force a resync</strong> to bring everything except
+					the movement back for everyone who is still in the combat. New moves are counted from where the token is then.
 				</dd>
 				<dt>Clear &amp; Stop</dt>
 				<dd>Does the same, and also disconnects the channel. Use it as the GM.</dd>
@@ -485,6 +534,11 @@
 				<dt>"Can't reach Initiative Leap"</dt>
 				<dd>
 					The extension lost its connection and keeps trying to restore it. Tokens keep their last state until then.
+				</dd>
+				<dt>"Waiting for the GM"</dt>
+				<dd>
+					Only players see this, when no GM is in the room. The initiative in the extension stays up to date, but tokens
+					are only updated by the GM's extension.
 				</dd>
 				<dt>My channel or thread is not in the list</dt>
 				<dd>
