@@ -94,124 +94,75 @@ socket.on("updateGuild", async (serverId) => {
 </script>
 
 <template>
-	<div class="table" v-if="!isLoadingGuild">
-		<div class="guild">
-			<b>
-				{{ isEditingGuild ? 'Choose server' : 'Server' }}
-				<IconEdit v-if="!isEditingGuild" @click="isEditingGuild = true" />
-			</b>
-			<div class="input">
-				<template v-if="!isEditingGuild">
-					<span v-if="guildData?.metadata.guildName">
-						<u> {{ guildData.metadata.guildName }}</u>
-					</span>
-					<span v-else-if="room.guildId === ''">
-						Not linked to a server.
-					</span>
-					<span v-else>
-						This is not a valid server. ({{ room.guildId }}).
-					</span>
-				</template>
-				<template v-else>
-					<span>Enter a server ID</span>
-					<div class="check-wrapper">
-						<input v-if="isEditingGuild" v-model.lazy="guildId" type="text" placeholder="Guild ID"
-						pattern="\d{16,}" title="Enter a valid guild ID" @blur="isEditingGuild = false">
-						<IconConfirm @click="updateGuild()" />
-					</div>
-				</template>
-			</div>
+	<section v-if="!isLoadingGuild" class="connection">
+		<div class="row">
+			<span class="muted">Server</span>
+			<template v-if="!isEditingGuild">
+				<span v-if="guildData?.metadata.guildName" class="value">{{ guildData.metadata.guildName }}</span>
+				<span v-else-if="room.guildId === ''" class="value muted">Not linked to a server.</span>
+				<span v-else class="value warning">This is not a valid server ({{ room.guildId }}).</span>
+				<button type="button" class="quiet icon" title="Change server" aria-label="Change server" @click="isEditingGuild = true">
+					<IconEdit />
+				</button>
+			</template>
+			<template v-else>
+				<input v-model.lazy="guildId" type="text" placeholder="Enter a server ID" aria-label="Server ID"
+					pattern="\d{16,}" title="Enter a valid server ID" @blur="isEditingGuild = false">
+				<button type="button" class="quiet icon" title="Confirm" aria-label="Confirm" @click="updateGuild()">
+					<IconConfirm />
+				</button>
+			</template>
 		</div>
-		<div class="channel" v-if="guildData?.channels">
-			<b> {{ isEditingChannel ? 'Choose channel' : 'Channel' }}
-				<IconEdit v-if="!isEditingChannel" @click="isEditingChannel = true" />
-			</b>
-			<div class="input">
-				<template v-if="!isEditingChannel">
-					<span v-if="channelName">
-						<u>{{ channelName }}</u>
-					</span>
-					<span v-else-if="room.channelId === ''">
-						Not linked to a channel.
-					</span>
-					<span v-else @click="isEditingChannel = true">
-						This is not a valid channel ({{ room.channelId }})
-					</span>
-				</template>
-				<template v-else>
-					<select v-if="guildData" v-model.lazy="channelId" placeholder="Select channel.."
-						@blur="isEditingChannel = false">
-						<option v-if="Object.keys(guildData.channels).length === 0" disabled value="d"> No channels found in this server. Have you started Avrae Initiative?</option>
-						<option v-else value=""> --- No Channel --- </option>
-						<optgroup v-for="catChannels, cat of guildData.channels" :key="cat" :label="cat.toLowerCase()">
-							<option v-for="channelName, channelId in catChannels" :key="channelId" :value="channelId">
-								{{ channelName }}
-							</option>
-						</optgroup>
-					</select>
-				</template>
-			</div>
+		<div class="row">
+			<span class="muted">Channel</span>
+			<span v-if="!guildData?.channels" class="value muted">First select a valid server.</span>
+			<template v-else-if="!isEditingChannel">
+				<span v-if="channelName" class="value">{{ channelName }}</span>
+				<span v-else-if="room.channelId === ''" class="value muted">Not linked to a channel.</span>
+				<span v-else class="value warning" @click="isEditingChannel = true">This is not a valid channel ({{ room.channelId }}).</span>
+				<button type="button" class="quiet icon" title="Change channel" aria-label="Change channel" @click="isEditingChannel = true">
+					<IconEdit />
+				</button>
+			</template>
+			<select v-else v-model.lazy="channelId" class="wide" aria-label="Channel" @blur="isEditingChannel = false">
+				<option v-if="Object.keys(guildData.channels).length === 0" disabled value="d"> No channels found in this server. Have you started Avrae Initiative?</option>
+				<option v-else value=""> --- No Channel --- </option>
+				<optgroup v-for="catChannels, cat of guildData.channels" :key="cat" :label="cat.toLowerCase()">
+					<option v-for="channelName, channelId in catChannels" :key="channelId" :value="channelId">
+						{{ channelName }}
+					</option>
+				</optgroup>
+			</select>
 		</div>
-		<div v-else>
-			<b> Channel</b>
-			<div class="input">
-				First select a valid server
-			</div>
-		</div>
-	</div>
-	<div class="loading" v-else>
+	</section>
+	<section v-else class="muted">
 		Waiting for Discord...
-	</div>
+	</section>
 </template>
 
 <style scoped>
-.table {
+.connection {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
-	margin-inline: 1rem;
-	gap: .2rem;
-
-	.guild, .channel {
-		max-width: 1fr;
-	}
-
-	.check-wrapper {
-		display: flex;
-	}
-
-
-	svg {
-		cursor: pointer;
-		padding-inline: .2rem;
-		display: inline-flex;
-		font-size: medium;
-		height: 14px;
-		width: 14px;
-		margin: auto;
-		translate: 0 2px;
-		color: white;
-	}
-
-	.input {
-		display: grid;
-		grid-template-columns: 1fr;
-		grid-template-rows: 1fr;
-		select {
-			margin-top: .2rem;
-			width: 100%;
-		}
-	}
-
-	b {
-		font-size: 1.15rem
-	}
-
-	input:invalid {
-		border: 1px solid red
-	}
+	gap: .125rem;
 }
 
-.loading {
-	margin: auto;
+.row {
+	display: grid;
+	grid-template-columns: 4rem minmax(0, 1fr) var(--control-height);
+	gap: .5rem;
+	align-items: center;
+	min-height: var(--control-height);
+}
+
+.value {
+	overflow-wrap: anywhere;
+}
+
+.warning {
+	color: var(--warning);
+}
+
+.wide {
+	grid-column: 2 / -1;
 }
 </style>

@@ -5,6 +5,7 @@ import IconCurrentTurn from "~icons/lucide/locate-fixed";
 import IconResync from "~icons/lucide/refresh-cw";
 import ChannelSelector from "./components/ChannelSelector.vue";
 import NameLinks from "./components/NameLinks.vue";
+import ShortenedNotice from "./components/ShortenedNotice.vue";
 import room from "./managers/ChannelConnection";
 import { showCurrentTurn } from "./managers/CurrentTurn";
 import tokenManager from "./managers/TokenManager";
@@ -14,21 +15,16 @@ const isGM = useIsGM();
 </script>
 
 <template>
-	<section class="container">
-		<div class="header">
-			<h1> Draconic Watch </h1>
-		</div>
-		<div class="channel">
-			<ChannelSelector />
-		</div>
-		<div v-if="isGM" class="buttons">
-			<h2> Combat </h2>
-			<button type="button" @click="showCurrentTurn()">
+	<header>
+		<h1>Draconic Watch</h1>
+	</header>
+	<main>
+		<ChannelSelector />
+		<ShortenedNotice />
+		<section class="actions">
+			<button v-if="isGM" type="button" class="primary" @click="showCurrentTurn()">
 				<IconCurrentTurn /> Show current turn
 			</button>
-		</div>
-		<div class="buttons compact">
-			<h2> Sync Buttons </h2>
 			<button type="button" @click="tokenManager.forceUpdate()">
 				<IconResync /> Force a resync
 			</button>
@@ -38,60 +34,49 @@ const isGM = useIsGM();
 			<button type="button" @click="tokenManager.clear(true)">
 				<IconStop /> Clear & Stop
 			</button>
-		</div>
+		</section>
 		<NameLinks />
-		<div v-if="room.lastUpdateMs" class="status">
-			<h2> Status </h2>
-			Received last update: {{ new Date(room.lastUpdateMs).toLocaleString() }}
-		</div>
-	</section>
+	</main>
+	<footer v-if="room.lastUpdateMs" class="muted">
+		Last update: {{ new Date(room.lastUpdateMs).toLocaleString() }}
+	</footer>
 </template>
 
 <style scoped>
-.header {
-	h1 {
-		font-size: 1.5rem;
-		padding-bottom: .5rem;
-	}
-
-	background: rgb(83,83,131);
-	background: linear-gradient(180deg, rgb(25, 25, 52) 0%, rgb(25, 25, 52) 60%, rgba(36,36,36,1) 100%);
-	margin-bottom: .5rem;
+header {
+	padding: .625rem var(--gutter);
+	border-bottom: 1px solid var(--line);
 }
 
+main > :deep(*) {
+	padding: .75rem var(--gutter);
+}
 
+main > :deep(* + *), footer {
+	border-top: 1px solid var(--line);
+}
 
-.buttons {
-	display: grid;
-	gap: 1rem 0;
-	width: 	50%;
-	margin: auto;
-	h2 {
-		margin-block: 1.5rem 0;
-	}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .5rem;
 
 	button {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: .4rem;
+		flex: 1 1 auto;
 	}
 
-	&.compact {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: .5rem;
-		width: auto;
-		margin-inline: 1rem;
+	.primary {
+		flex-basis: 100%;
+		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+		background-color: color-mix(in srgb, var(--accent) 16%, transparent);
 
-		h2 {
-			flex-basis: 100%;
-		}
-
-		button {
-			white-space: nowrap;
+		&:hover {
+			background-color: color-mix(in srgb, var(--accent) 26%, transparent);
 		}
 	}
+}
+
+footer {
+	padding: .5rem var(--gutter);
 }
 </style>

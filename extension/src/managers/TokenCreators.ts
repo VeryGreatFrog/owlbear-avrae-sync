@@ -129,10 +129,10 @@ const buildBar = (item: Image, boundingBox: BoundingBox, sceneDpi: number, { nam
 	return [...parts, text];
 };
 
-export const buildHealthToken = (item: Image, boundingBox: BoundingBox, [hp, maxHp, tempHp]: [number, number, number], sceneDpi: number) =>
+export const buildHealthToken = (item: Image, boundingBox: BoundingBox, [hp, maxHp, tempHp]: [number, number, number], sceneDpi: number, isOutdated = false) =>
 	buildBar(item, boundingBox, sceneDpi, {
 		name: "Healthbar",
-		label: `${hp}/${maxHp}${tempHp ? ` + ${tempHp}` : ""}`,
+		label: `${hp}/${maxHp}${tempHp ? ` + ${tempHp}` : ""}${isOutdated ? " ?" : ""}`,
 		color: "#db2525",
 		// Always show a bit of health, also when a combatant is down
 		fraction: maxHp > 0 ? Math.max(0.02, hp / maxHp) : 0,
@@ -176,11 +176,11 @@ const buildDeadMarker = (item: Image, boundingBox: BoundingBox, sceneDpi: number
 };
 
 /** Avrae only shows a status instead of numbers for private combatants, which are the creatures of the DM */
-export const buildHealthStatusToken = (item: Image, boundingBox: BoundingBox, hpStatus: string, sceneDpi: number): Item[] => {
+export const buildHealthStatusToken = (item: Image, boundingBox: BoundingBox, hpStatus: string, sceneDpi: number, isOutdated = false): Item[] => {
 	const metadata = { [getPluginId("metadata")]: { isHealthStatus: true } };
 	const bar = buildBar(item, boundingBox, sceneDpi, {
 		name: `${hpStatus} Bar`,
-		label: hpStatus,
+		label: `${hpStatus}${isOutdated ? " ?" : ""}`,
 		...(healthStatuses[hpStatus] ?? { color: "black", fraction: 0 }),
 		metadata
 	});

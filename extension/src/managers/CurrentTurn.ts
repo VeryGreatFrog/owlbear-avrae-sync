@@ -120,7 +120,9 @@ export const showCurrentTurn = async () => {
 		const tokens = (await OBR.scene.items.getItems<Image>(item => item.layer === "CHARACTER" && isImage(item)))
 			.filter(token => currentNames.includes(nameLinks.findCombatantName(token, names) ?? ""));
 		if (tokens.length === 0) {
-			await OBR.notification.show(`It is ${currentNames.join(", ")}'s turn, but no matching token was found.`, "WARNING");
+			// The group is enough when Avrae shows it as one line
+			const shownNames = currentNames.filter(name => !combatants[name].isHidden);
+			await OBR.notification.show(`It is ${shownNames.join(", ")}'s turn, but no matching token was found.`, "WARNING");
 			return;
 		}
 

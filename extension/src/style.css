@@ -1,33 +1,136 @@
+/* The same colors as the dark theme of public/help.html */
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+	--background: #242424;
+	--text: #e6e6ea;
+	--muted: #a9a9b6;
+	--line: #42424c;
+	--panel: #2f2f36;
+	--panel-hover: #3a3a43;
+	--accent: #b0b0f5;
+	--warning: #f0b27a;
 
-  color-scheme: dark light;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
+	--gutter: 1rem;
+	--control-height: 1.875rem;
+	--radius: 6px;
 
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+	color-scheme: dark;
+	color: var(--text);
+	background-color: var(--background);
+	font: 400 .875rem/1.4 Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+	scrollbar-width: thin;
+	scrollbar-color: var(--line) transparent;
+
+	font-synthesis: none;
+	text-rendering: optimizeLegibility;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+*, ::before, ::after {
+	box-sizing: border-box;
 }
 
 body {
-  margin: 0;
-  display: flex;
-  min-width: 320px;
-  min-height: 100vh;
+	margin: 0;
+	min-width: 320px;
+}
+
+h1, h2, h3, p {
+	margin: 0;
 }
 
 h1 {
-  margin: 0rem;
+	font-size: 1rem;
+	font-weight: 600;
 }
 
-#app {
-  max-width: 1280px;
-  margin: 0 0;
-  padding: 0 0;
-  text-align: center;
-  width: 100%;
+h2 {
+	font-size: .875rem;
+	font-weight: 600;
+}
+
+h3 {
+	color: var(--muted);
+	font-size: .8125rem;
+	font-weight: 500;
+}
+
+.muted {
+	color: var(--muted);
+	font-size: .8125rem;
+}
+
+button, select, input {
+	height: var(--control-height);
+	min-width: 0;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background-color: var(--panel);
+	color: inherit;
+	font: inherit;
+	font-size: .8125rem;
+}
+
+button, select {
+	cursor: pointer;
+	transition: background-color .12s;
+}
+
+button:hover, select:hover {
+	background-color: var(--panel-hover);
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: .4rem;
+	padding: 0 .625rem;
+	white-space: nowrap;
+
+	svg {
+		flex: none;
+		width: 14px;
+		height: 14px;
+	}
+
+	/* A button without a border, for actions within a row */
+	&.quiet {
+		border-color: transparent;
+		background-color: transparent;
+		color: var(--muted);
+	}
+
+	&.quiet:hover {
+		background-color: var(--panel-hover);
+		color: var(--text);
+	}
+
+	&.icon {
+		width: var(--control-height);
+		padding: 0;
+	}
+}
+
+input {
+	padding: 0 .5rem;
+
+	&:invalid {
+		border-color: var(--warning);
+	}
+}
+
+select {
+	appearance: none;
+	padding: 0 1.75rem 0 .5rem;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a9b6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+	background-position: right .5rem center;
+	background-repeat: no-repeat;
+	background-size: 14px;
+	text-overflow: ellipsis;
 }

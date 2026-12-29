@@ -1,5 +1,5 @@
 import type { BoundingBox, Image, Item, Shape } from "@owlbear-rodeo/sdk";
-import type { CombatantData } from "../socket";
+import type { CombatantData, Shortened } from "../socket";
 import OBR, { isImage } from "@owlbear-rodeo/sdk";
 
 import { reactive, watch } from "vue";
@@ -37,32 +37,43 @@ const getSelectedIds = async () => {
 
 /** Whether anything which is drawn on the token is different */
 const hasChanged = (combatant: CombatantData, cached?: CombatantData) =>
-	(["hp", "maxHp", "thp", "hpStatus", "conditions", "isCurrentTurn"] as const).some(key => combatant[key] !== cached?.[key]);
+	(["hp", "maxHp", "thp", "hpStatus", "conditions", "isCurrentTurn", "isHidden"] as const).some(key => combatant[key] !== cached?.[key]);
 
 // Updates run one at a time, as overlapping ones would both add the same attachments
 let updateQueue: Promise<void> = Promise.resolve();
+
+const nothingShortened: Shortened = { notesHidden: false, nearlyFull: false, groups: [] };
 
 const tokenManager = reactive({
 	combatantCache: {} as Record<string, CombatantData>,
 	// The combatants in the last fetched initiative
 	combatants: {} as Record<string, CombatantData>,
+	// What Avrae left out of that initiative
+	shortened: nothingShortened,
 	// The name of every character token in the scene, by item ID
 	tokenNames: new Map<string, string>(),
 	// The normalized labels in the scene, which combatants are automatically matched to
 	tokenLabels: new Set<string>(),
 
+	get isShortened(): boolean {
+		return this.shortened.notesHidden || this.shortened.nearlyFull || this.shortened.groups.length > 0;
+	},
+
 	async fetchCombatants() {
 		const channelId = room.channelId;
 		let combatants: Record<string, CombatantData> = {};
+		let shortened = nothingShortened;
 		if (channelId !== "") {
 			const response = await fetch(`/api/getInit/${channelId}`);
 			const data = await response.json();
 			// Without an active initiative the API returns { error: "message" }
 			if (typeof data.error !== "string")
-				combatants = data;
+				({ combatants, shortened } = data);
 		}
-		if (channelId === room.channelId)
+		if (channelId === room.channelId) {
 			this.combatants = combatants;
+			this.shortened = shortened;
+		}
 		return combatants;
 	},
 
@@ -97,7 +108,7 @@ const tokenManager = reactive({
 			});
 
 			if (combatant.hp !== undefined || combatant.maxHp !== undefined || combatant.thp !== undefined) {
-				toAdd.push(...buildHealthToken(item, boundingBox, [combatant.hp || 0, combatant.maxHp || 0, combatant.thp || 0], sceneDpi));
+				toAdd.push(...buildHealthToken(item, boundingBox, [combatant.hp || 0, combatant.maxHp || 0, combatant.thp || 0], sceneDpi, combatant.isHidden));
 				toDelete.push(...currentHealth.map(a => a.id));
 			}
 
@@ -113,7 +124,7 @@ const tokenManager = reactive({
 			});
 
 			if (combatant.hpStatus !== undefined) {
-				toAdd.push(...buildHealthStatusToken(item, boundingBox, combatant.hpStatus, sceneDpi));
+				toAdd.push(...buildHealthStatusToken(item, boundingBox, combatant.hpStatus, sceneDpi, combatant.isHidden));
 				toDelete.push(...currentHealthStatuses.map(a => a.id));
 			}
 
@@ -159,8 +170,18 @@ const tokenManager = reactive({
 		const selectedIds = onlyIds ? new Set<string>() : await getSelectedIds();
 		for (const item of items) {
 			const combatantName = nameLinks.findCombatantName(item, combatantNames);
-			if (combatantName === undefined)
+			if (combatantName === undefined) {
+				// The combatant left the combat, so remove what is still on its token.
+				// Without any combatants the last state is kept until it is cleared. Redrawn tokens are already emptied above.
+				const leftovers = currentAttachments.filter(a => a.attachedTo === item.id);
+				if (onlyIds || combatantNames.length === 0 || leftovers.length === 0)
+					continue;
+				if (selectedIds.has(item.id))
+					skippedTokenIds.add(item.id);
+				else
+					toDelete.push(...leftovers.map(a => a.id));
 				continue;
+			}
 
 			const combatant = combatants[combatantName];
 			if (combatant.isCurrentTurn) {
@@ -177,9 +198,11 @@ const tokenManager = reactive({
 
 			const boundingBox = await OBR.scene.items.getItemBounds([item.id]);
 
-			if (combatant.hp !== cached?.hp || combatant.maxHp !== cached?.maxHp || combatant.thp !== cached?.thp)
+			// The health is marked as outdated while Avrae does not show it
+			const isMarkChanged = combatant.isHidden !== cached?.isHidden;
+			if (isMarkChanged || combatant.hp !== cached?.hp || combatant.maxHp !== cached?.maxHp || combatant.thp !== cached?.thp)
 				await updateHealth(item, boundingBox, combatant);
-			if (combatant.hpStatus !== cached?.hpStatus)
+			if (isMarkChanged || combatant.hpStatus !== cached?.hpStatus)
 				await updateHealthStatus(item, boundingBox, combatant);
 			if (combatant.conditions !== cached?.conditions)
 				await updateConditions(item, boundingBox, combatant);
@@ -282,6 +305,18 @@ const tokenManager = reactive({
 			const changed = Object.keys({ ...links, ...oldLinks }).filter(name => links[name] !== oldLinks[name]);
 			const names = new Set(changed.flatMap(name => [name, links[name] ?? name, oldLinks[name] ?? name]).map(normalizeName));
 			this.redrawTokens([...this.tokenNames].filter(([, name]) => names.has(normalizeName(name))).map(([id]) => id));
+		});
+
+		// The extension window is often closed, so also tell the GM when Avrae starts to leave more out
+		const getShortenedParts = () => [
+			...this.shortened.notesHidden ? ["notes"] : [],
+			...this.shortened.nearlyFull ? ["full"] : [],
+			...this.shortened.groups.map(({ name }) => `group ${name}`)
+		];
+		watch(getShortenedParts, async (parts, oldParts) => {
+			if (parts.every(part => oldParts.includes(part)) || await OBR.player.getRole() !== "GM")
+				return;
+			await OBR.notification.show("Avrae shortened the initiative, so some tokens show their last known state. Open the extension for details.", "WARNING");
 		});
 
 		// Show who can be linked, without waiting for the next update from Discord

@@ -20,15 +20,19 @@ const onSelect = (combatantName: string, event: Event) => {
 </script>
 
 <template>
-	<div v-if="isGM" class="links">
-		<h2> Name Links </h2>
-		<p v-if="combatantNames.length === 0">
+	<section v-if="isGM" class="links">
+		<h2>Name Links</h2>
+		<p v-if="combatantNames.length === 0" class="muted">
 			No combatants found in this channel.
 		</p>
-		<template v-else>
-			<p> Choose a token for combatants whose names differ. </p>
+		<p v-else class="muted">Choose a token for combatants whose names differ.</p>
+		<div v-if="combatantNames.length > 0 || otherLinks.length > 0" class="columns">
+			<h3>Avrae combatant</h3>
+			<h3>Owlbear token</h3>
+		</div>
+		<template v-if="combatantNames.length > 0">
 			<label v-for="name in combatantNames" :key="name">
-				<span>{{ name }}</span>
+				<span>{{ name }} <span v-if="tokenManager.combatants[name].groupSize" class="muted">(group)</span></span>
 				<select :value="nameLinks.links[name] ?? ''" @change="onSelect(name, $event)">
 					<option value="">
 						{{ automaticLabel(name) }}
@@ -43,49 +47,45 @@ const onSelect = (combatantName: string, event: Event) => {
 			</label>
 		</template>
 		<template v-if="otherLinks.length > 0">
-			<h3> Not in this combat </h3>
+			<h3 class="other">Not in this combat</h3>
 			<div v-for="[name, tokenName] in otherLinks" :key="name" class="saved">
-				<span>{{ name }} → {{ tokenName }}</span>
-				<button type="button" @click="nameLinks.setLink(name, '')">
+				<span>{{ name }}</span>
+				<span>{{ tokenName }}</span>
+				<button type="button" class="quiet" @click="nameLinks.setLink(name, '')">
 					Remove
 				</button>
 			</div>
 		</template>
-	</div>
+	</section>
 </template>
 
 <style scoped>
 .links {
 	display: grid;
+	gap: .375rem;
+}
+
+.columns {
+	margin-top: .25rem;
+}
+
+.other {
+	margin-top: .5rem;
+}
+
+label, .saved, .columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	gap: .5rem;
-	margin: 0 1rem 1rem;
+	align-items: center;
+}
 
-	h2 {
-		margin-block: 1.5rem 0;
-	}
+/* The remove button shares the second column with the token name */
+.saved {
+	grid-template-columns: calc(50% - .25rem) minmax(0, 1fr) auto;
+}
 
-	h3, p {
-		margin: 0;
-	}
-
-	label, .saved {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: .5rem;
-		align-items: center;
-		text-align: left;
-	}
-
-	.saved {
-		grid-template-columns: 1fr auto;
-	}
-
-	span {
-		overflow-wrap: anywhere;
-	}
-
-	select {
-		width: 100%;
-	}
+span {
+	overflow-wrap: anywhere;
 }
 </style>
