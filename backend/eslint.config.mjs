@@ -5,7 +5,7 @@ export default antfu(
 	{
 		ignores: ["dist", "dist/**", "node_modules", "node_modules/**", "staticData/**/*.json"],
 		typescript: {
-			tsconfigPath: ["tsconfig.json"],
+			tsconfigPath: "tsconfig.json",
 			filesTypeAware: ["**\/*.{ts}"],
 		},
 		// stylistic eslint plugin
@@ -35,14 +35,6 @@ export default antfu(
 			"ts/no-throw-literal": "off",
 			"ts/no-misused-promises": "off",
 			"node/prefer-global/process": "off",
-			"import/extensions": [
-				"error",
-				"always",
-				{
-					js: "always",
-					ts: "never",
-				}
-			]
 		},
 	},
 );

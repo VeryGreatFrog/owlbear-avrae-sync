@@ -27,7 +27,7 @@ await startDatabase();
 // Server extension frontend
 app.set("trust proxy", "loopback");
 app.use("/", express.static(path.resolve(process.env.frontendPath ?? "../extension")));
-app.get("/*", (req, res) => {
+app.get("/{*splat}", (req, res) => {
 	res.send(fs.readFileSync(path.resolve(process.env.frontendPath ?? "../extension", "index.html"), { encoding: "utf-8" }));
 });
 
@@ -46,8 +46,8 @@ console.log(`Ready! Logged in as ${client.user?.tag}`);
 await loadMessageCache();
 // Instantiate all other routes as bad
 // @ts-expect-error Idk whats wrong
-app.get("/api/*", (_err: Error, _req: Request, res: Response, _next: NextFunction) => res.status(404).json({ error: "Path not found." }));
+app.get("/api/{*splat}", (_err: Error, _req: Request, res: Response, _next: NextFunction) => res.status(404).json({ error: "Path not found." }));
 // @ts-expect-error Idk whats wrong
-app.get("/*", (_err: Error, _req: Request, res: Response, _next: NextFunction) => res.status(404).json({ error: "Path not found." }));
+app.get("/{*splat}", (_err: Error, _req: Request, res: Response, _next: NextFunction) => res.status(404).json({ error: "Path not found." }));
 
 console.log("\x1B[32m%s\x1B[0m", "APP: Fully initialized.");
