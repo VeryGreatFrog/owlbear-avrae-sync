@@ -177,13 +177,13 @@ export const readInitiative = (content, previous) => {
  * A visible creature which the DM gave a name of its own can not be told apart. Its AC is also public in Discord.
  */
 export const isLikelyPlayer = ({ name, maxHp, group }) => maxHp !== undefined && maxHp > 0 && group === undefined && !/\d$/.test(name);
-/** The initiative as the extension gets it. The AC is only included for player characters. */
+/** The initiative as the extension gets it. The AC is only included for player characters, which are marked as such. */
 export const toResponse = ({ round, combatants, notesHidden, nearlyFull }) => ({
     round,
     combatants: Object.fromEntries(combatants.map((tracked) => {
         const { notes, notesRound, ac, ...combatant } = tracked;
         const shown = isLikelyPlayer(tracked)
-            ? { ...combatant, ac }
+            ? { ...combatant, ac, isPlayer: true }
             : combatant;
         return [combatant.name, shown];
     })),
