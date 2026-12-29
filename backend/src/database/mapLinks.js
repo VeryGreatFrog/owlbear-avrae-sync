@@ -31,8 +31,30 @@ export const redeemCode = async (input, channelId) => {
     return { token };
 };
 export const isLinked = async (channelId, token) => token !== "" && Boolean(await collections.mapLinks?.findOne({ channelId, tokenHash: hash(token) }));
-export const setMode = async (channelId, token, mode) => {
-    await collections.mapLinks?.updateOne({ channelId, tokenHash: hash(token) }, { $set: { mode } });
+/** Make the address of an Owlbear room again from its parts. The bot posts it in Discord, so it can't lead to anything else. */
+const parseRoomUrl = (value) => {
+    const [, id, name] = (typeof value === "string" && value.length <= 500 && value.match(/^https:\/\/www\.owlbear\.rodeo\/room\/([\w-]+)\/([^/?#]+)$/)) || [];
+    if (id === undefined)
+        return undefined;
+    try {
+        return `https://www.owlbear.rodeo/room/${id}/${encodeURIComponent(decodeURIComponent(name)).replace(/[()*']/g, character => `%${character.charCodeAt(0).toString(16)}`)}`;
+    }
+    catch {
+        return undefined;
+    }
+};
+/** Remember what a tab said about itself */
+export const saveTab = async (channelId, token, mode, input) => {
+    const roomUrl = parseRoomUrl(input);
+    await collections.mapLinks?.updateOne({ channelId, tokenHash: hash(token) }, {
+        $set: { mode, seenAt: Date.now(), ...roomUrl === undefined ? {} : { roomUrl } },
+        ...roomUrl === undefined ? { $unset: { roomUrl: "" } } : {}
+    });
+};
+/** A link to the Owlbear room of a channel, or nothing when it is not known. With a token, that of the browser it belongs to. */
+export const getRoomUrl = async (channelId, token) => {
+    const link = await collections.mapLinks?.findOne({ channelId, roomUrl: { $exists: true }, ...token === undefined ? { mode: { $ne: "off" } } : { tokenHash: hash(token) } }, { sort: { seenAt: -1 } });
+    return link?.roomUrl;
 };
 /** What was chosen in every browser which is linked to a channel */
 export const getModes = async (channelId) => (await collections.mapLinks?.find({ channelId }).toArray() ?? []).map(({ mode }) => mode);

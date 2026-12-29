@@ -1,13 +1,14 @@
 import { DiscordAPIError, InteractionContextType, MessageFlags, PermissionFlagsBits, RESTJSONErrorCodes, SlashCommandBuilder } from "discord.js";
-const avraeId = "261302296103747584";
+import { avraeId } from "../avrae.js";
+import { describeMissing } from "../permissions.js";
 const botPermissions = { "View Channel": PermissionFlagsBits.ViewChannel, "Read Message History": PermissionFlagsBits.ReadMessageHistory };
 // Only pinned initiative messages are picked up. Manage Messages does not include pinning anymore.
 const avraePermissions = { "View Channel": PermissionFlagsBits.ViewChannel, "Pin Messages": PermissionFlagsBits.PinMessages };
 const describe = (name, required, permissions) => {
-    const missing = Object.entries(required).filter(([, flag]) => !permissions.has(flag)).map(([label]) => `**${label}**`);
-    return missing.length === 0
+    const missing = describeMissing(required, permissions);
+    return missing === ""
         ? `✅ ${name} has the permissions it needs here.`
-        : `❌ ${name} is missing ${missing.join(" and ")} here.`;
+        : `❌ ${name} is missing ${missing} here.`;
 };
 const checkAvrae = async (interaction) => {
     let avrae;
@@ -17,7 +18,7 @@ const checkAvrae = async (interaction) => {
     catch (error) {
         if (error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.UnknownMember)
             return "❌ Avrae is not in this server. Add it from <https://avrae.io/>.";
-        console.log("Could not look up Avrae: ", error);
+        console.error("Could not look up Avrae: ", error);
         return "⚠️ I could not check Avrae. Make sure it has the **Pin Messages** permission.";
     }
     const permissions = interaction.channel?.permissionsFor(avrae);

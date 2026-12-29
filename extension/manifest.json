@@ -4,7 +4,7 @@
 	"manifest_version": 1,
 	"action": {
 		"title": "Initiative Leap",
-		"icon": "/icon.svg",
+		"icon": "/icons/icon.svg",
 		"popover": "/index.html",
 		"height": 600,
 		"width": 400

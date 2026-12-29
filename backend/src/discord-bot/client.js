@@ -1,37 +1,22 @@
 import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { Client, Collection, GatewayIntentBits, IntentsBitField, Partials } from "discord.js";
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 const client = new Client({ partials: [Partials.Message], intents: [GatewayIntentBits.Guilds, IntentsBitField.Flags.GuildMessages] });
 export default client;
-const eventsPath = path.join(__dirname, "events");
-const eventFiles = fs.readdirSync(eventsPath).filter(file => file.endsWith(".ts") || file.endsWith(".js"));
-for (const file of eventFiles) {
-    const filePath = path.join(eventsPath, file);
-    const eventModule = await import(`file://${filePath}`);
-    const event = eventModule.default || eventModule;
-    if (event.once) {
-        client.once(event.name, (...args) => event.execute(...args));
+/** Load what every file in a folder next to this one exports */
+const loadModules = async (folder) => {
+    const folderUrl = new URL(`./${folder}/`, import.meta.url);
+    const files = fs.readdirSync(folderUrl).filter(file => file.endsWith(".ts") || file.endsWith(".js"));
+    const modules = [];
+    for (const file of files) {
+        const { default: loaded } = await import(new URL(file, folderUrl).href);
+        modules.push(loaded);
     }
-    else {
-        client.on(event.name, (...args) => event.execute(...args));
-    }
-}
-console.log(`Loaded ${eventFiles.length} discord events!`);
-const commandsPath = path.join(__dirname, "commands");
-const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith(".ts") || file.endsWith(".js"));
-client.commands = new Collection();
-for (const file of commandFiles) {
-    const filePath = path.join(commandsPath, file);
-    const commandModule = await import(`file://${filePath}`);
-    const command = commandModule.default || commandModule;
-    if ("data" in command && "execute" in command) {
-        client.commands.set(command.data.name, command);
-    }
-    else {
-        console.log(`[WARNING] The command at ${filePath} is missing a required "data" or "execute" property.`);
-    }
-}
-console.log(`Loaded ${commandFiles.length} discord commands!`);
+    return modules;
+};
+const events = await loadModules("events");
+for (const event of events)
+    client[event.once === true ? "once" : "on"](event.name, (...args) => event.execute(...args));
+console.info(`Loaded ${events.length} discord events!`);
+const commands = await loadModules("commands");
+client.commands = new Collection(commands.map(command => [command.data.name, command]));
+console.info(`Loaded ${commands.length} discord commands!`);

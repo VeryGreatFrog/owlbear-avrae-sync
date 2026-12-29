@@ -1,6 +1,6 @@
-import { learnControllers } from "../../database/api.js";
 import { Events } from "discord.js";
-const avraeId = "261302296103747584";
+import { learnControllers } from "../../database/api.js";
+import { avraeId } from "../avrae.js";
 /**
  * Read who controls a combatant. Avrae only says so when it announces a turn:
  * **Initiative 12 (round 1)**: Aria (<@123>)
@@ -22,7 +22,7 @@ export default {
                 await learnControllers(message.channelId, controllers);
         }
         catch (error) {
-            console.log("Could not read who has the turn: ", error);
+            console.error("Could not read who has the turn: ", error);
         }
     }
 };

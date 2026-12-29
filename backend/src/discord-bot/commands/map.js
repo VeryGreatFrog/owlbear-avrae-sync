@@ -1,16 +1,14 @@
-import { showMap, showPersonalMap, suggestCharacters } from "../../app/mapPictures.js";
-import { codeMinutes, createCode, removeLinks } from "../../database/mapLinks.js";
 import { InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
-const getMissing = (permissions, isThread) => {
-    const required = {
-        "View Channel": PermissionFlagsBits.ViewChannel,
-        ...isThread
-            ? { "Send Messages in Threads": PermissionFlagsBits.SendMessagesInThreads }
-            : { "Send Messages": PermissionFlagsBits.SendMessages },
-        "Attach Files": PermissionFlagsBits.AttachFiles
-    };
-    return Object.entries(required).filter(([, flag]) => !permissions.has(flag)).map(([label]) => `**${label}**`).join(" and ");
-};
+import { showMap, showPersonalMap, suggestCharacters } from "../../app/mapCommands.js";
+import { codeMinutes, createCode, removeLinks } from "../../database/mapLinks.js";
+import { describeMissing } from "../permissions.js";
+const getMissing = (permissions, isThread) => describeMissing({
+    "View Channel": PermissionFlagsBits.ViewChannel,
+    ...isThread
+        ? { "Send Messages in Threads": PermissionFlagsBits.SendMessagesInThreads }
+        : { "Send Messages": PermissionFlagsBits.SendMessages },
+    "Attach Files": PermissionFlagsBits.AttachFiles
+}, permissions);
 const link = (interaction) => {
     const isThread = interaction.channel?.isThread() ?? false;
     // A link lets someone post pictures through the bot, so only give it to those who can post pictures here themselves

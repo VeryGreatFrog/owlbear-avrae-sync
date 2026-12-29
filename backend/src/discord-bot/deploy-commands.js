@@ -11,7 +11,7 @@ const removeDuplicates = async (guild, names) => {
     }
     catch (error) {
         if (error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.MissingAccess)
-            console.log(`Slash commands are not allowed in the server ${guild.name}. Add the bot there again with the invite link.`);
+            console.warn(`Slash commands are not allowed in the server ${guild.name}. Add the bot there again with the invite link.`);
         else
             console.error(`Could not check the slash commands in the server ${guild.name}: `, error);
     }
@@ -21,7 +21,7 @@ const deployCommands = async (attempt = 1) => {
     try {
         // This replaces all commands of the bot which is logged in, so it does not depend on an ID in the settings
         const commands = await client.application.commands.set(client.commands.map(({ data }) => data.toJSON()));
-        console.log(`Registered ${commands.size} slash commands for all servers. The bot is in ${client.guilds.cache.size} now.`);
+        console.info(`Registered ${commands.size} slash commands for all servers. The bot is in ${client.guilds.cache.size} now.`);
     }
     catch (error) {
         console.error(`Could not register the slash commands (attempt ${attempt} of ${maxAttempts}): `, error);

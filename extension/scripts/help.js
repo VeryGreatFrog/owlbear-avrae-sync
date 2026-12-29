@@ -1,5 +1,5 @@
 // The Discord invite link of the bot. While this is empty, the page tells people to ask for the link instead.
-const botInviteUrl = "";
+const botInviteUrl = "https://discord.com/oauth2/authorize?client_id=1300115911738392606";
 
 if (botInviteUrl !== "") {
 	const link = document.createElement("a");
@@ -8,7 +8,7 @@ if (botInviteUrl !== "") {
 	document.querySelector("#invite").replaceChildren(link, ".");
 }
 
-// The manifest is hosted next to this page, so its address is always right for the current domain
+// The manifest is hosted next to help.html, so its address is always right for the current domain
 const address = document.querySelector("#manifest");
 address.textContent = new URL("manifest.json", window.location.href).href;
 

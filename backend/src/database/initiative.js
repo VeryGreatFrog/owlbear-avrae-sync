@@ -8,64 +8,40 @@
  */
 // The most characters Discord allows in a message
 const maxLength = 2000;
-/** Whether this is the message Avrae shows a combat in, and not something else it posted */
-export const isInitiative = (content) => content.startsWith("```Awaiting combatants...```") || /^```md\n.*: -?\d+ \(round -?\d+\)\n=+\n/.test(content);
-/** Avrae adds this line at "!init end", before it unpins the message */
-export const isEnded = (content) => content.trimEnd().endsWith("```-----COMBAT ENDED-----```");
 // From this length on, a few more combatants could make the shortened message too long as well
 const nearlyFullLength = 1900;
+/**
+ * The first line is "Current initiative: 12 (round 1)", or starts with the name of the combat when it has one.
+ * The line of "=" below it is as long as that first line. A name can have anything in it, also more "=" signs.
+ */
+const initiativePattern = /^```md\n[\s\S]*?: -?\d+ \(round (-?\d+)\)\n=+\n([\s\S]*)$/;
+/** Whether this is the message Avrae shows a combat in, and not something else it posted */
+export const isInitiative = (content) => content.startsWith("```Awaiting combatants...```") || initiativePattern.test(content);
+/** Avrae adds this line at "!init end", before it unpins the message */
+export const isEnded = (content) => content.trimEnd().endsWith("```-----COMBAT ENDED-----```");
+/** Read what is between the < and >: "4/10 HP", "4/10 HP, 5 temp", "None" or a status like "Healthy" */
+const parseHealth = (health) => {
+    if (!health.includes("HP"))
+        return { hpStatus: health.includes("None") ? "None" : health };
+    const [current, temp] = health.replace("HP", "").replace("temp", "").split(",");
+    const [hp, maxHp] = current.split("/");
+    return {
+        hp: Number.parseInt(hp) || 0,
+        maxHp: Number.parseInt(maxHp) || 0,
+        thp: health.includes("temp") ? Number.parseInt(temp) : undefined
+    };
+};
 const parseCombatant = (combatant) => {
-    let hpStatus;
-    let hp;
-    let thp;
-    let maxHp;
-    let ac;
-    let conditions;
-    const nameMatch = combatant.match(/^#*\s*(?:-?\d+:\s*)?([^\s<]+(?:\s[^\s<]+)*)/);
-    let name = "";
-    if (nameMatch && nameMatch.length >= 2)
-        name = nameMatch[1].replace("- ", "");
-    let health = "";
-    const healthMatch = combatant.match(/<([^<>]+)>/);
-    if (healthMatch && healthMatch.length >= 2)
-        health = healthMatch[1];
-    if (health.includes("HP")) {
-        if (health.includes("temp")) {
-            const [current, temp] = health.replace("HP", "").replace("temp", "").split(",");
-            hp = Number.parseInt(current.split("/")[0]) || 0;
-            maxHp = Number.parseInt(current.split("/")[1]) || 0;
-            thp = Number.parseInt(temp);
-        }
-        else {
-            const current = health.replace("HP", "").replace("temp", "");
-            hp = Number.parseInt(current.split("/")[0]) || 0;
-            maxHp = Number.parseInt(current.split("/")[1]) || 0;
-        }
-    }
-    else if (health.includes("None")) {
-        hpStatus = "None";
-    }
-    else {
-        hpStatus = health;
-    }
-    const acMatch = combatant.match(/AC\s+(\d+)/);
-    if (acMatch && acMatch.length >= 2) {
-        ac = Number.parseInt(acMatch[1]);
-    }
+    const name = combatant.match(/^#*\s*(?:-?\d+:\s*)?([^\s<]+(?:\s[^\s<]+)*)/)?.[1].replace("- ", "") ?? "";
+    const ac = combatant.match(/AC\s+(\d+)/)?.[1];
     // Effects can have brackets in their own name, so read up to the last one
     const effects = combatant.match(/<[^<>]+>\s*\((.*)\)/)?.[1].replace(/^AC\s+\d+(?:,\s*|$)/, "");
-    if (effects)
-        conditions = effects.toLowerCase();
-    const notes = combatant.match(/<[^<>]+>\s*(\(.*)/)?.[1];
     return {
         name,
-        hpStatus,
-        hp,
-        maxHp,
-        thp,
-        ac,
-        conditions,
-        notes
+        ...parseHealth(combatant.match(/<([^<>]+)>/)?.[1] ?? ""),
+        ac: ac === undefined ? undefined : Number.parseInt(ac),
+        conditions: effects ? effects.toLowerCase() : undefined,
+        notes: combatant.match(/<[^<>]+>\s*(\(.*)/)?.[1]
     };
 };
 /** Read what is literally in the message */
@@ -137,9 +113,10 @@ const dropExpired = (conditions, elapsedRounds) => {
 };
 /** Read a message, and fill in what Avrae left out of it with the state before it */
 export const readInitiative = (content, previous) => {
+    const [, roundText = "0", list = ""] = content.match(initiativePattern) ?? [];
     // The last line also has the end of the code block
-    const listed = parseList((content.split("===============================")[1] ?? "").replace(/```$/, ""));
-    const round = Number.parseInt(content.match(/\(round (\d+)\)/)?.[1] ?? "") || 0;
+    const listed = parseList(list.replace(/```$/, ""));
+    const round = Math.max(0, Number.parseInt(roundText));
     const before = previous?.combatants ?? [];
     const known = new Map(before.filter(combatant => combatant.groupSize === undefined).map(combatant => [combatant.name, combatant]));
     const listedNames = new Set(listed.map(combatant => combatant.name));
