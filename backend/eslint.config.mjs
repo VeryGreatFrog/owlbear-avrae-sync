@@ -1,7 +1,7 @@
 import antfu from "@antfu/eslint-config";
 
 export default antfu(
-	// antfu cionfig inbuild settings
+	// antfu config inbuilt settings
 	{
 		ignores: ["dist", "dist/**", "node_modules", "node_modules/**", "staticData/**/*.json"],
 		typescript: {
@@ -20,10 +20,12 @@ export default antfu(
 	{
 		rules: {
 			"antfu/top-level-function": "off",
+			// Puts nearly every nested object, array and ternary on lines of its own
+			"antfu/reasonable-newline": "off",
 			"style/comma-dangle": "off",
 			"jsonc/comma-dangle": "off",
 			"antfu/no-top-level-await": "off",
-			"no-console": "warn",
+			"no-console": ["warn", { allow: ["info", "warn", "error"] }],
 			"ts/no-unsafe-assignment": "off",
 			"ts/no-unsafe-argument": "off",
 			"ts/no-unsafe-member-access": "off",

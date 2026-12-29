@@ -1,37 +1,30 @@
+import type { Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
 import { getChannels } from "../discord-bot/events/ready.js";
 import { trackMapTab } from "./mapTabs.js";
 
-let io: Server;
+let io: Server | undefined;
 
-export const initSocket = (server: any) => {
+export const initSocket = (server: HttpServer) => {
 	io = new Server(server);
 	io.on("connection", (socket) => {
-		console.log("Socket connected");
+		console.info("Socket connected");
 		trackMapTab(socket);
 
 		socket.on("getChannels", async (guildId, callback) => {
 			try {
-				const guildData = await getChannels(guildId);
-				callback({
-					status: "ok",
-					data: guildData
-				});
+				callback({ status: "ok", data: await getChannels(guildId) });
 			}
-			catch (e) {
-				callback({
-					status: "error",
-					errror: e
-				});
+			catch (error) {
+				callback({ status: "error", error });
 			}
 		});
 	});
 };
 
 export const getIO = () => {
-	if (!io) {
+	if (!io)
 		throw new Error("Socket.IO not initialized");
-	}
 	return io;
 };
 

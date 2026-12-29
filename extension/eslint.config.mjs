@@ -1,7 +1,7 @@
 import antfu from "@antfu/eslint-config";
 
 export default antfu(
-	// antfu cionfig inbuild settings
+	// antfu config inbuilt settings
 	{
 		ignores: ["dist", "dist/**", "node_modules", "node_modules/**"],
 		vue: true,
@@ -25,6 +25,8 @@ export default antfu(
 	{
 		rules: {
 			"antfu/top-level-function": "off",
+			// Puts nearly every nested object, array and ternary on lines of its own
+			"antfu/reasonable-newline": "off",
 			"style/comma-dangle": "off",
 			"jsonc/comma-dangle": "off",
 			"antfu/no-top-level-await": "off",

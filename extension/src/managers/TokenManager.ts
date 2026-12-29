@@ -1,12 +1,14 @@
-import type { BoundingBox, Image, Item, Shape } from "@owlbear-rodeo/sdk";
-import type { CombatantData, Shortened } from "../socket";
+import type { Image, Item } from "@owlbear-rodeo/sdk";
+import type { CombatantData, Shortened } from "../types";
+import type { Changes } from "./TokenMarkers";
 import OBR, { isImage } from "@owlbear-rodeo/sdk";
-
 import { reactive, watch } from "vue";
-import { getPluginId, isPlainObject } from "../helper";
+import { isPlayerGM } from "../helper";
 import room from "./ChannelConnection";
+import { getDeadCombatant, getMarker, isMarker } from "./Markers";
 import nameLinks, { getTokenName, normalizeName } from "./NameLinks";
-import { buildArmorClassToken, buildConditionTokens, buildCurrentTurnToken, buildDeadMarker, buildHealthStatusToken, buildHealthToken, isDead } from "./TokenCreators";
+import { buildDeadMarker, isDead } from "./TokenCreators";
+import { hasChanged, updateMarkers } from "./TokenMarkers";
 
 const isCharacterToken = (item: Item): item is Image => item.layer === "CHARACTER" && isImage(item);
 
@@ -29,43 +31,76 @@ const skippedTokenIds = new Set<string>();
 // The combatants which died while their token was selected, by item ID. Avrae often removes them before the token is deselected.
 const missedDeaths = new Map<string, string>();
 
-/** The combatant whose death this item shows, if it is a dead marker */
-const getDeadCombatant = (item: Item) => {
-	const metadata = item.metadata[getPluginId("metadata")];
-	return isPlainObject(metadata) && typeof metadata.deadCombatant === "string" ? metadata.deadCombatant : undefined;
-};
-
 /** The tokens which are selected by anyone in the room */
 const getSelectedIds = async () => {
 	const [selection, players] = await Promise.all([OBR.player.getSelection(), OBR.party.getPlayers()]);
 	return new Set([...selection ?? [], ...players.flatMap(player => player.selection ?? [])]);
 };
 
-/** Whether anything which is drawn on the token is different */
-const hasChanged = (combatant: CombatantData, cached?: CombatantData) =>
-	(["hp", "maxHp", "thp", "hpStatus", "ac", "conditions", "isCurrentTurn", "isHidden"] as const).some(key => combatant[key] !== cached?.[key]);
+/** What to change on a token which belongs to nobody in the combat */
+const clearToken = async (item: Image, markers: Item[], combatantNames: string[], isSelected: boolean, sceneDpi: number): Promise<Changes> => {
+	const unchanged = { toAdd: [], toDelete: [] };
+	// Without any combatants the last state is kept until it is cleared
+	if (combatantNames.length === 0)
+		return unchanged;
 
-// Updates run one at a time, as overlapping ones would both add the same attachments
+	// The combatant left the combat, so remove what is still on its token. Only the X of a dead one stays,
+	// unless that combatant is still in the combat, because then this token was renamed or unlinked.
+	const isGone = (name?: string) => name !== undefined && !combatantNames.includes(name);
+	const leftovers = markers.filter(marker => !isGone(getDeadCombatant(marker)));
+	const missedDeath = missedDeaths.get(item.id);
+	const isMarkerMissing = isGone(missedDeath) && leftovers.length === markers.length;
+	if (isSelected) {
+		if (leftovers.length > 0 || isMarkerMissing)
+			skippedTokenIds.add(item.id);
+		return unchanged;
+	}
+	missedDeaths.delete(item.id);
+	return {
+		toAdd: missedDeath !== undefined && isMarkerMissing
+			? [buildDeadMarker(item, await OBR.scene.items.getItemBounds([item.id]), missedDeath, sceneDpi)]
+			: [],
+		toDelete: leftovers.map(({ id }) => id)
+	};
+};
+
+// Updates run one at a time, as overlapping ones would both add the same markers
 let updateQueue: Promise<void> = Promise.resolve();
+
+interface State {
+	/** The combatants as they were last drawn */
+	combatantCache: Record<string, CombatantData>;
+	/** The combatants in the last fetched initiative */
+	combatants: Record<string, CombatantData>;
+	/** Whether there is a combat in the channel. Only "ended" is certain: "none" can also mean that Avrae's message was unpinned. */
+	combatStatus: "none" | "active" | "ended";
+	/** The round of that initiative, which is zero until the first turn */
+	round: number;
+	/** What Avrae left out of that initiative */
+	shortened: Shortened;
+	/** The name of every character token in the scene, by item ID */
+	tokenNames: Map<string, string>;
+	/** The label of every character token, which combatants are automatically matched to, by item ID */
+	tokenLabels: Map<string, string>;
+	/** Whether the tokens of an open scene are known */
+	isSceneLoaded: boolean;
+}
 
 const nothingShortened: Shortened = { notesHidden: false, nearlyFull: false, groups: [] };
 
-const tokenManager = reactive({
-	combatantCache: {} as Record<string, CombatantData>,
-	// The combatants in the last fetched initiative
-	combatants: {} as Record<string, CombatantData>,
-	// Whether there is a combat in the channel. Only "ended" is certain: "none" can also mean that Avrae's message was unpinned.
-	combatStatus: "none" as "none" | "active" | "ended",
-	// The round of that initiative, which is zero until the first turn
+const initialState: State = {
+	combatantCache: {},
+	combatants: {},
+	combatStatus: "none",
 	round: 0,
-	// What Avrae left out of that initiative
 	shortened: nothingShortened,
-	// The name of every character token in the scene, by item ID
-	tokenNames: new Map<string, string>(),
-	// The label of every character token, which combatants are automatically matched to, by item ID
-	tokenLabels: new Map<string, string>(),
-	// Whether the tokens of an open scene are known
-	isSceneLoaded: false,
+	tokenNames: new Map(),
+	tokenLabels: new Map(),
+	isSceneLoaded: false
+};
+
+const tokenManager = reactive({
+	...initialState,
 
 	get isShortened(): boolean {
 		return this.shortened.notesHidden || this.shortened.nearlyFull || this.shortened.groups.length > 0;
@@ -76,7 +111,7 @@ const tokenManager = reactive({
 		let combatants: Record<string, CombatantData> = {};
 		let shortened = nothingShortened;
 		let round = 0;
-		let status: typeof this.combatStatus = "none";
+		let status: State["combatStatus"] = "none";
 		if (channelId !== "") {
 			const response = await fetch(`/api/getInit/${channelId}`);
 			// An outage says nothing about the combat, so keep everything as it is
@@ -107,7 +142,6 @@ const tokenManager = reactive({
 
 	/** Draw the initiative on the tokens. With `onlyIds`, just those tokens are redrawn from scratch. */
 	async updateCombatants(onlyIds?: Set<string>) {
-		console.log(await OBR.party.getPlayers());
 		const { combatants, status } = await this.fetchInitiative();
 		// A scene which is opened later is drawn at that moment
 		if (!await OBR.scene.isReady())
@@ -127,126 +161,33 @@ const tokenManager = reactive({
 			return;
 
 		const sceneDpi = await OBR.scene.grid.getDpi();
-		const currentAttachments = await OBR.scene.items.getItems<Shape>((item) => {
-			const metadata = item.metadata[getPluginId("metadata")];
-			return Boolean(isPlainObject(metadata));
-		});
-
+		const markers = await OBR.scene.items.getItems(isMarker);
 		const items = (await OBR.scene.items.getItems(isCharacterToken)).filter(item => !onlyIds || onlyIds.has(item.id));
 
 		const toAdd: Item[] = [];
 		const toDelete: string[] = [];
+		const apply = (changes: Changes) => {
+			toAdd.push(...changes.toAdd);
+			toDelete.push(...changes.toDelete);
+		};
 		// Redrawn tokens may show another combatant, so nothing on them can be reused
-		const cache = onlyIds ? {} : this.combatantCache;
-
-		const updateHealth = async (item: Image, boundingBox: BoundingBox, combatant: CombatantData) => {
-			const currentHealth = currentAttachments.filter((a) => {
-				const metadata = a.metadata[getPluginId("metadata")];
-				return Boolean(isPlainObject(metadata) && metadata.isHealth && a.attachedTo === item.id);
-			});
-
-			if (combatant.hp !== undefined || combatant.maxHp !== undefined || combatant.thp !== undefined) {
-				toAdd.push(...buildHealthToken(item, boundingBox, [combatant.hp || 0, combatant.maxHp || 0, combatant.thp || 0], sceneDpi, combatant.isHidden));
-				toDelete.push(...currentHealth.map(a => a.id));
-			}
-
-			if (cache[combatant.name]?.hp && !combatant.hp || cache[combatant.name]?.maxHp && !combatant.maxHp || cache[combatant.name]?.thp && !combatant.thp) {
-				toDelete.push(...currentHealth.map(a => a.id));
-			}
-		};
-
-		const updateHealthStatus = async (item: Image, boundingBox: BoundingBox, combatant: CombatantData) => {
-			const currentHealthStatuses = currentAttachments.filter((a) => {
-				const metadata = a.metadata[getPluginId("metadata")];
-				return Boolean(isPlainObject(metadata) && metadata.isHealthStatus && a.attachedTo === item.id);
-			});
-
-			if (combatant.hpStatus !== undefined) {
-				toAdd.push(...buildHealthStatusToken(item, boundingBox, combatant.name, combatant.hpStatus, sceneDpi, combatant.isHidden));
-				toDelete.push(...currentHealthStatuses.map(a => a.id));
-			}
-
-			if (cache[combatant.name]?.hpStatus && !combatant.hpStatus) {
-				toDelete.push(...currentHealthStatuses.map(a => a.id));
-			}
-		};
-
-		const updateArmorClass = (item: Image, boundingBox: BoundingBox, combatant: CombatantData) => {
-			const currentArmorClass = currentAttachments.filter((a) => {
-				const metadata = a.metadata[getPluginId("metadata")];
-				return Boolean(isPlainObject(metadata) && metadata.isArmorClass && a.attachedTo === item.id);
-			});
-
-			if (combatant.ac !== undefined)
-				toAdd.push(...buildArmorClassToken(item, boundingBox, combatant.ac, sceneDpi));
-			toDelete.push(...currentArmorClass.map(a => a.id));
-		};
-
-		const updateConditions = async (item: Image, boundingBox: BoundingBox, combatant: CombatantData) => {
-			const currentConditions = currentAttachments.filter((a) => {
-				const metadata = a.metadata[getPluginId("metadata")];
-				return Boolean(isPlainObject(metadata) && metadata.isCondition && a.attachedTo === item.id);
-			});
-
-			if (combatant.conditions !== undefined) {
-				toAdd.push(...await buildConditionTokens(item, boundingBox, combatant.conditions || "", sceneDpi));
-				toDelete.push(...currentConditions.map(a => a.id));
-			}
-
-			if (cache[combatant.name]?.conditions && !combatant.conditions) {
-				toDelete.push(...currentConditions.map(a => a.id));
-			}
-		};
-
-		const validTurnCombatants: string[] = [];
-		const updateCurrentTurn = async (item: Image, boundingBox: BoundingBox, combatant: CombatantData) => {
-			const currentTurn = currentAttachments.filter((a) => {
-				const metadata = a.metadata[getPluginId("metadata")];
-				return Boolean(isPlainObject(metadata) && metadata.isCurrentTurn && a.attachedTo === item.id);
-			});
-
-			if (combatant.isCurrentTurn !== undefined) {
-				toAdd.push(...await buildCurrentTurnToken(item, boundingBox));
-				toDelete.push(...currentTurn.map(a => a.id));
-			}
-
-			if (!combatant.hasOwnProperty("isCurrentTurn")) {
-				toDelete.push(...currentTurn.map(a => a.id));
-			}
-		};
+		const cache: Partial<State["combatantCache"]> = onlyIds ? {} : this.combatantCache;
+		// The tokens whose turn it is
+		const currentIds = new Set<string>();
 
 		// A token is still selected while it is being renamed, so only skip selected tokens in regular updates
 		const selectedIds = onlyIds ? new Set<string>() : await getSelectedIds();
 		for (const item of items) {
+			const ownMarkers = markers.filter(({ attachedTo }) => attachedTo === item.id);
 			const combatantName = nameLinks.findCombatantName(item, combatantNames);
 			if (combatantName === undefined) {
-				// Without any combatants the last state is kept until it is cleared
-				if (combatantNames.length === 0)
-					continue;
-
-				// The combatant left the combat, so remove what is still on its token. Only the X of a dead one stays,
-				// unless that combatant is still in the combat, because then this token was renamed or unlinked.
-				const isGone = (name?: string) => name !== undefined && !combatantNames.includes(name);
-				const attachments = currentAttachments.filter(a => a.attachedTo === item.id);
-				const leftovers = attachments.filter(a => !isGone(getDeadCombatant(a)));
-				const missedDeath = missedDeaths.get(item.id);
-				const isMarkerMissing = isGone(missedDeath) && leftovers.length === attachments.length;
-				if (selectedIds.has(item.id)) {
-					if (leftovers.length > 0 || isMarkerMissing)
-						skippedTokenIds.add(item.id);
-					continue;
-				}
-				missedDeaths.delete(item.id);
-				toDelete.push(...leftovers.map(a => a.id));
-				if (missedDeath !== undefined && isMarkerMissing)
-					toAdd.push(buildDeadMarker(item, await OBR.scene.items.getItemBounds([item.id]), missedDeath, sceneDpi));
+				apply(await clearToken(item, ownMarkers, combatantNames, selectedIds.has(item.id), sceneDpi));
 				continue;
 			}
 
 			const combatant = combatants[combatantName];
-			if (combatant.isCurrentTurn) {
-				validTurnCombatants.push(item.id);
-			}
+			if (combatant.isCurrentTurn === true)
+				currentIds.add(item.id);
 			const cached = cache[combatantName];
 			if (selectedIds.has(item.id)) {
 				if (hasChanged(combatant, cached))
@@ -260,42 +201,17 @@ const tokenManager = reactive({
 			missedDeaths.delete(item.id);
 			if (onlyIds)
 				skippedTokenIds.delete(item.id);
-
-			// Everything is drawn again, so nothing from before should stay, like conditions which ended in the meantime
-			if (cached === undefined)
-				toDelete.push(...currentAttachments.filter(a => a.attachedTo === item.id).map(a => a.id));
-
-			const boundingBox = await OBR.scene.items.getItemBounds([item.id]);
-
-			// The health is marked as outdated while Avrae does not show it
-			const isMarkChanged = combatant.isHidden !== cached?.isHidden;
-			if (isMarkChanged || combatant.hp !== cached?.hp || combatant.maxHp !== cached?.maxHp || combatant.thp !== cached?.thp)
-				await updateHealth(item, boundingBox, combatant);
-			if (isMarkChanged || combatant.hpStatus !== cached?.hpStatus)
-				await updateHealthStatus(item, boundingBox, combatant);
-			// Without an AC, always check that no marker is left, as it should not stay on a creature
-			if (combatant.ac === undefined || combatant.ac !== cached?.ac)
-				updateArmorClass(item, boundingBox, combatant);
-			if (combatant.conditions !== cached?.conditions)
-				await updateConditions(item, boundingBox, combatant);
-			if (combatant.isCurrentTurn !== cached?.isCurrentTurn)
-				await updateCurrentTurn(item, boundingBox, combatant);
+			apply(await updateMarkers(item, combatant, cached, ownMarkers, sceneDpi));
 		}
 
 		if (!onlyIds) {
-			toDelete.push(...currentAttachments.filter((a) => {
-				const metadata = a.metadata[getPluginId("metadata")];
-				return Boolean(isPlainObject(metadata) && metadata.isCurrentTurn && !validTurnCombatants.includes(a.attachedTo || ""));
-			}).map(x => x.id));
+			const isOldTurn = (marker: Item) => Boolean(getMarker(marker)?.isCurrentTurn) && !currentIds.has(marker.attachedTo ?? "");
+			toDelete.push(...markers.filter(isOldTurn).map(({ id }) => id));
 		}
-
-		if (toAdd.length > 0) {
+		if (toAdd.length > 0)
 			await OBR.scene.items.addItems(toAdd);
-		}
-
-		if (toDelete.length > 0) {
+		if (toDelete.length > 0)
 			await OBR.scene.items.deleteItems([...new Set(toDelete)]);
-		}
 
 		if (!onlyIds) {
 			this.combatantCache = combatants;
@@ -313,9 +229,11 @@ const tokenManager = reactive({
 		deselected.forEach(id => skippedTokenIds.delete(id));
 		this.redrawTokens(deselected);
 	},
+	/** Run something after the updates which are under way */
 	queueUpdate(update: () => Promise<void>) {
 		updateQueue = updateQueue.then(update).catch(error => console.error("Could not update the tokens", error));
 	},
+	/** Draw everything again, also for players and when nothing changed */
 	forceUpdate() {
 		room.lastUpdateMs = Date.now();
 		this.queueUpdate(async () => {
@@ -326,8 +244,8 @@ const tokenManager = reactive({
 	/** Bring the tokens up to date. With `redraw`, also draw what did not change since the last update. */
 	syncTokens(redraw = false) {
 		this.queueUpdate(async () => {
-			// Everyone in the room gets the same updates. Only let the GM draw them, or attachments are added twice.
-			if (await OBR.player.getRole() !== "GM") {
+			// Only let the GM draw the update, or markers are added twice
+			if (!await isPlayerGM()) {
 				await this.fetchInitiative();
 				return;
 			}
@@ -347,8 +265,8 @@ const tokenManager = reactive({
 			const changedIds = new Set(changedTokenIds);
 			changedTokenIds.clear();
 			this.queueUpdate(async () => {
-				// Everyone in the room gets the same changes. Only let the GM handle them, or attachments are added twice.
-				if (await OBR.player.getRole() === "GM")
+				// Only let the GM draw the change, or markers are added twice
+				if (await isPlayerGM())
 					await this.updateCombatants(changedIds);
 			});
 		}, redrawDelayMs);
@@ -366,8 +284,7 @@ const tokenManager = reactive({
 				? this.tokenLabels.get(id) !== labels.get(id)
 				|| this.tokenNames.get(id) !== names.get(id)
 				|| knownSizes.get(id) !== sizes.get(id)
-				: this.isSceneLoaded
-		);
+				: this.isSceneLoaded);
 
 		knownSizes = sizes;
 		this.tokenNames = names;
@@ -407,7 +324,7 @@ const tokenManager = reactive({
 			...this.shortened.groups.map(({ name }) => `group ${name}`)
 		];
 		watch(getShortenedParts, async (parts, oldParts) => {
-			if (parts.every(part => oldParts.includes(part)) || await OBR.player.getRole() !== "GM")
+			if (parts.every(part => oldParts.includes(part)) || !await isPlayerGM())
 				return;
 			await OBR.notification.show("Avrae shortened the initiative, so some tokens show their last known state. Open the extension for details.", "WARNING");
 		});
@@ -426,28 +343,26 @@ const tokenManager = reactive({
 			.filter(({ id }) => missedDeaths.has(id) && !markers.some(marker => marker.attachedTo === id));
 		const sceneDpi = await OBR.scene.grid.getDpi();
 		const toAdd = await Promise.all(items.map(async item =>
-			buildDeadMarker(item, await OBR.scene.items.getItemBounds([item.id]), missedDeaths.get(item.id) ?? "", sceneDpi)
-		));
+			buildDeadMarker(item, await OBR.scene.items.getItemBounds([item.id]), missedDeaths.get(item.id) ?? "", sceneDpi)));
 		missedDeaths.clear();
 		if (toAdd.length > 0)
 			await OBR.scene.items.addItems(toAdd);
 	},
 	/** Remove what was drawn on the tokens in this scene. With `keepDead`, the X on dead creatures stays. */
 	async removeMarkers(keepDead = false) {
-		const currentAttachments = await OBR.scene.items.getItems<Shape>((item) => {
-			const metadata = item.metadata[getPluginId("metadata")];
-			return Boolean(isPlainObject(metadata)) && !(keepDead && getDeadCombatant(item) !== undefined);
-		});
-		if (currentAttachments.length > 0)
-			await OBR.scene.items.deleteItems(currentAttachments.map(a => a.id));
+		const markers = await OBR.scene.items.getItems(item => isMarker(item) && !(keepDead && getDeadCombatant(item) !== undefined));
+		if (markers.length > 0)
+			await OBR.scene.items.deleteItems(markers.map(({ id }) => id));
 	},
-	async clear(stop?: boolean) {
+	/** Remove everything from the tokens. With `stop`, also disconnect the channel, so that nothing is drawn again. */
+	async clear(stop = false) {
 		missedDeaths.clear();
 		await this.removeMarkers();
 		if (stop)
-			room.setChannel("", true);
+			await room.setChannel("");
 	},
-	runEffects() {
+	/** The initiative changed in Discord */
+	receiveUpdate() {
 		room.lastUpdateMs = Date.now();
 		this.syncTokens();
 	}

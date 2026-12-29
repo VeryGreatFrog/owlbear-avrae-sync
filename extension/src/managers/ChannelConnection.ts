@@ -1,60 +1,44 @@
 import type { Metadata } from "@owlbear-rodeo/sdk";
 import OBR from "@owlbear-rodeo/sdk";
-
 import { reactive } from "vue";
-import { getPluginId } from "../helper";
+import { getPluginId, isPlainObject, isPlayerGM } from "../helper";
 
+const metadataKey = getPluginId("roomSettings");
+
+/** What this room is connected to, which only a GM can change */
 export default reactive({
-	// The discord channel ID this room is connected to
+	/** The ID of the Discord channel or thread, or empty without one */
 	channelId: "",
-	// The discord guild ID this room is optionally connected to
+	/** The ID of the Discord server, or empty without one */
 	guildId: "",
-	// The unix timestamp of the last received update
+	/** When the last update was received, as a unix timestamp */
 	lastUpdateMs: 0,
-	async setChannel(id: string, acceptEmpty = false) {
-		if (!acceptEmpty && id.length <= 16) {
-			await OBR.notification.show("That is not a valid channel ID.");
-		}
 
-		const player = OBR.player;
-		const isGM = await player.getRole() === "GM";
-
-		if (!isGM)
+	async setChannel(id: string) {
+		if (!await isPlayerGM())
 			return;
-
 		this.channelId = id;
-		await OBR.room.setMetadata({ [getPluginId("roomSettings")]: { channelId: id, guildId: this.guildId } });
+		await OBR.room.setMetadata({ [metadataKey]: { channelId: id, guildId: this.guildId } });
 	},
-	async setGuild(id: string, acceptEmpty = false) {
-		if (!acceptEmpty && id.length <= 16) {
-			await OBR.notification.show("That is not a valid guild ID.", "ERROR");
-			return;
-		}
 
+	async setGuild(id: string) {
 		// Confirming the same server again should not disconnect its channel
-		if (id === this.guildId)
+		if (id === this.guildId || !await isPlayerGM())
 			return;
-
-		const player = OBR.player;
-		const isGM = await player.getRole() === "GM";
-
-		if (!isGM)
-			return;
-
 		this.guildId = id;
 		this.channelId = "";
-		await OBR.room.setMetadata({ [getPluginId("roomSettings")]: { guildId: id, channelId: "" } });
+		await OBR.room.setMetadata({ [metadataKey]: { guildId: id, channelId: "" } });
 	},
 
-	// Initialize effects for this ChannelConnection
 	async init() {
 		const load = (metadata: Metadata) => {
-			const settings = metadata[getPluginId("roomSettings")] as any;
-			this.channelId = settings?.channelId || "";
-			this.guildId = settings?.guildId || "";
+			const settings = metadata[metadataKey];
+			const { channelId, guildId } = isPlainObject(settings) ? settings : {};
+			this.channelId = typeof channelId === "string" ? channelId : "";
+			this.guildId = typeof guildId === "string" ? guildId : "";
 		};
 		load(await OBR.room.getMetadata());
 		// Follow the changes of a GM in everyone's extension
 		OBR.room.onMetadataChange(load);
-	},
+	}
 });

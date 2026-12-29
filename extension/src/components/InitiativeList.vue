@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CombatantData } from "../socket";
+import type { CombatantData } from "../types";
 import { computed } from "vue";
 import IconMissing from "~icons/lucide/map-pin-off";
 import { showCombatant } from "../managers/CurrentTurn";
@@ -13,7 +13,7 @@ const getHealth = ({ hp, maxHp, thp, hpStatus, groupSize }: CombatantData) => {
 	if (groupSize !== undefined)
 		return `${groupSize} combatants`;
 	if (maxHp !== undefined)
-		return `${hp ?? 0}/${maxHp}${thp ? ` +${thp}` : ""} HP`;
+		return `${hp ?? 0}/${maxHp}${(thp ?? 0) === 0 ? "" : ` +${thp}`} HP`;
 	return hpStatus === "None" ? "" : hpStatus;
 };
 
@@ -75,7 +75,7 @@ const rows = computed(() => {
 <style scoped>
 .initiative {
 	display: grid;
-	gap: .375rem;
+	gap: 0.375rem;
 }
 
 .title {
@@ -85,17 +85,18 @@ const rows = computed(() => {
 }
 
 ol {
-	margin: 0 -.5rem;
+	margin: 0 -0.5rem;
 	padding: 0;
 	list-style: none;
 }
 
-.row, .group {
+.row,
+.group {
 	display: grid;
 	grid-template-columns: 1.5rem minmax(0, 1fr) auto;
-	gap: 0 .5rem;
+	gap: 0 0.5rem;
 	align-items: baseline;
-	padding: .25rem .5rem;
+	padding: 0.25rem 0.5rem;
 }
 
 .row {
@@ -104,7 +105,7 @@ ol {
 	border: 0;
 	border-radius: var(--radius);
 	background-color: transparent;
-	font-size: .8125rem;
+	font-size: 0.8125rem;
 	text-align: left;
 	white-space: normal;
 	overflow-wrap: anywhere;
@@ -132,22 +133,21 @@ button.row:hover {
 	text-align: right;
 }
 
-
 .member .name {
-	padding-left: .75rem;
+	padding-left: 0.75rem;
 }
 
 .missing {
-	width: .8125rem;
-	height: .8125rem;
-	margin-left: .125rem;
+	width: 0.8125rem;
+	height: 0.8125rem;
+	margin-left: 0.125rem;
 	color: var(--warning);
-	vertical-align: -.125rem;
+	vertical-align: -0.125rem;
 }
 
 .effects {
 	grid-column: 2 / -1;
-	font-size: .75rem;
+	font-size: 0.75rem;
 }
 
 .effects::first-letter {
@@ -155,6 +155,6 @@ button.row:hover {
 }
 
 .member .effects {
-	padding-left: .75rem;
+	padding-left: 0.75rem;
 }
 </style>

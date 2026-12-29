@@ -2,5 +2,5 @@
 	"watch": [".", "../shared"],
 	"ext": ".ts,.js",
 	"ignore": [],
-	"exec": "npx tsx ./index.ts"
+	"exec": "node --import tsx ./index.ts"
 }

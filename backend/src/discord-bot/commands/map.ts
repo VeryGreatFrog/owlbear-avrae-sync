@@ -1,18 +1,17 @@
 import type { AutocompleteInteraction, ChatInputCommandInteraction, PermissionsBitField } from "discord.js";
-import { showMap, showPersonalMap, suggestCharacters } from "@/src/app/mapPictures.js";
-import { codeMinutes, createCode, removeLinks } from "@/src/database/mapLinks.js";
 import { InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
+import { showMap, showPersonalMap, suggestCharacters } from "@/src/app/mapCommands.js";
+import { codeMinutes, createCode, removeLinks } from "@/src/database/mapLinks.js";
+import { describeMissing } from "../permissions.js";
 
-const getMissing = (permissions: Readonly<PermissionsBitField>, isThread: boolean) => {
-	const required = {
+const getMissing = (permissions: Readonly<PermissionsBitField>, isThread: boolean) =>
+	describeMissing({
 		"View Channel": PermissionFlagsBits.ViewChannel,
 		...isThread
 			? { "Send Messages in Threads": PermissionFlagsBits.SendMessagesInThreads }
 			: { "Send Messages": PermissionFlagsBits.SendMessages },
 		"Attach Files": PermissionFlagsBits.AttachFiles
-	};
-	return Object.entries(required).filter(([, flag]) => !permissions.has(flag)).map(([label]) => `**${label}**`).join(" and ");
-};
+	}, permissions);
 
 const link = (interaction: ChatInputCommandInteraction<"cached">) => {
 	const isThread = interaction.channel?.isThread() ?? false;

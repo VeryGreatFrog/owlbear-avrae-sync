@@ -8,8 +8,8 @@
 			"@/*": ["./*"],
 			"~/*": ["../*"]
 		},
-		"types": ["node"],
 		"resolveJsonModule": true,
+		"types": ["node"],
 		"strict": true,
 		"noImplicitAny": true,
 		"noEmit": false,

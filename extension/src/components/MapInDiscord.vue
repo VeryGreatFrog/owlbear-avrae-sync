@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import IconLink from "~icons/lucide/link";
 import IconPreview from "~icons/lucide/eye";
-import IconPost from "~icons/lucide/send";
+import IconLink from "~icons/lucide/link";
 import IconStart from "~icons/lucide/play";
+import IconPost from "~icons/lucide/send";
 import IconStop from "~icons/lucide/square";
 import room from "../managers/ChannelConnection";
 import mapPicture from "../managers/MapPicture";
@@ -12,6 +12,10 @@ const code = ref("");
 const linkProblem = ref("");
 const isLinking = ref(false);
 
+const address = ref("");
+const addressProblem = ref("");
+const isEditingAddress = ref(false);
+
 const link = async () => {
 	isLinking.value = true;
 	linkProblem.value = await mapPicture.link(code.value);
@@ -19,6 +23,14 @@ const link = async () => {
 		code.value = "";
 	isLinking.value = false;
 };
+const saveAddress = async () => {
+	addressProblem.value = await mapPicture.setRoomUrl(address.value);
+	if (addressProblem.value !== "")
+		return;
+	address.value = "";
+	isEditingAddress.value = false;
+};
+
 watch(() => room.channelId, () => {
 	linkProblem.value = "";
 });
@@ -100,6 +112,26 @@ watch(() => room.channelId, () => {
 					<IconStart /> Start
 				</button>
 			</div>
+			<p v-if="mapPicture.roomUrl !== '' && !isEditingAddress" class="muted">
+				Posts have a <a :href="mapPicture.roomUrl" target="_blank">link to this room</a>. Anyone who can read the channel can use it.
+				<button type="button" class="quiet" @click="isEditingAddress = true">
+					Change
+				</button>
+			</p>
+			<template v-else>
+				<p class="muted">
+					To add a link to this room to every post, copy the address from your browser and paste it here once.
+				</p>
+				<form class="row" @submit.prevent="saveAddress">
+					<input v-model.trim="address" type="text" placeholder="https://www.owlbear.rodeo/room/..." aria-label="Address of this room" autocomplete="off" required>
+					<button type="submit">
+						<IconLink /> Save
+					</button>
+				</form>
+				<p v-if="addressProblem" class="problem" role="alert">
+					{{ addressProblem }}
+				</p>
+			</template>
 			<button type="button" class="quiet" @click="mapPicture.unlink()">
 				Unlink this channel
 			</button>
@@ -110,13 +142,13 @@ watch(() => room.channelId, () => {
 <style scoped>
 .map {
 	display: grid;
-	gap: .5rem;
+	gap: 0.5rem;
 }
 
 .row {
 	display: flex;
 	flex-wrap: wrap;
-	gap: .5rem;
+	gap: 0.5rem;
 
 	> * {
 		flex: 1 1 auto;
@@ -125,7 +157,7 @@ watch(() => room.channelId, () => {
 
 fieldset {
 	display: grid;
-	gap: .375rem;
+	gap: 0.375rem;
 	min-width: 0;
 	margin: 0;
 	padding: 0;
@@ -133,17 +165,17 @@ fieldset {
 }
 
 legend {
-	margin-bottom: .375rem;
+	margin-bottom: 0.375rem;
 	padding: 0;
-	font-size: .8125rem;
+	font-size: 0.8125rem;
 	font-weight: 600;
 }
 
 .option {
 	display: flex;
 	align-items: center;
-	gap: .5rem;
-	font-size: .8125rem;
+	gap: 0.5rem;
+	font-size: 0.8125rem;
 	cursor: pointer;
 
 	input {
@@ -156,12 +188,12 @@ legend {
 }
 
 .distances {
-	font-size: .8125rem;
+	font-size: 0.8125rem;
 	overflow-wrap: anywhere;
 
 	ul {
 		max-height: 8rem;
-		margin: .25rem 0 0;
+		margin: 0.25rem 0 0;
 		padding-left: 1.25rem;
 		overflow-y: auto;
 	}
@@ -169,7 +201,7 @@ legend {
 
 .problem {
 	color: var(--warning);
-	font-size: .8125rem;
+	font-size: 0.8125rem;
 }
 
 a {

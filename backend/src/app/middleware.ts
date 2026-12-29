@@ -1,5 +1,4 @@
 import type { NextFunction, Request, Response } from "express";
-
 import compression from "compression";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -8,18 +7,14 @@ import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import { app } from "./app.js";
 
-// Function to run on all requests
-app.use(async (req: Request, res: Response, next: NextFunction) => {
-	console.log(`API: Request for URL "${req.url}" recieved.`);
-	// Set Permissions Policy
+app.use((req, res, next) => {
+	console.info(`API: Request for URL "${req.url}" received.`);
 	res.setHeader("Permissions-Policy", "fullscreen=('self'), accelerometer=(), autoplay=(), camera=(), geolocation=('self'), gyroscope=(), interest-cohort=(), magnetometer=(), microphone=(), payment=(), sync-xhr=()");
 	next();
 });
-// Body parsing
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
 app.use(cookieParser());
-// Security stuff
 app.use(
 	helmet({
 		contentSecurityPolicy: {
@@ -44,22 +39,21 @@ app.disable("x-powered-by");
 app.use(
 	rateLimit({
 		windowMs: 1000, // 1 second
-		max: 100 // limit each IP to 100/1000 requests per windowMs
+		max: 100 // requests per IP
 	})
 );
 app.use(cors());
 app.use(compression());
 
-// ERROR HANDLING
-function errorHandler(err: Error, req: Request, res: Response, _next: NextFunction) {
-	console.log("critical", err);
-	res.status(500).json({ error: "An unknown error occured." });
-}
-app.use(errorHandler);
+// Express only treats this as an error handler with all four parameters
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+	console.error("critical", err);
+	res.status(500).json({ error: "An unknown error occurred." });
+});
 
 process.on("unhandledRejection", (err, origin) => {
-	console.log("critical", `Unhandled rejection: ${err}; From: ${origin} `);
+	console.error("critical", `Unhandled rejection: ${err}; From: ${origin} `);
 });
 process.on("uncaughtException", (err, origin) => {
-	console.log("critical", `Uncaught exception: ${err}. From: ${origin}`);
+	console.error("critical", `Uncaught exception: ${err}. From: ${origin}`);
 });

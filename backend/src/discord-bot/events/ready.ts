@@ -1,22 +1,47 @@
-import type { GuildTextBasedChannel } from "discord.js";
-/* eslint-disable import/no-mutable-exports */
-import type { ClientWithCommands } from "../client.js";
-import { endInit, updateInit } from "@/src/database/api.js";
-import { collections, } from "@/src/database/database.js";
-import { isEnded } from "@/src/database/initiative.js";
+import type { Client } from "discord.js";
 import { Events } from "discord.js";
+import { endInit, updateInit } from "@/src/database/api.js";
+import { activeOnly, collections } from "@/src/database/database.js";
+import { isEnded } from "@/src/database/initiative.js";
 
-const removeEmptyKeys = (obj: { [key: string]: any }) => {
-	for (const key in obj) {
-		if (Object.keys(obj[key]).length === 0) {
-			delete obj[key];
-		}
+interface GuildData {
+	metadata: {
+		guildName: string;
+	};
+	/** The names of the channels with a combat, by category name and channel ID */
+	channels: Record<string, Record<string, string>>;
+	/** The names of the channels in which the last combat ended, by channel ID */
+	endedChannels: Record<string, string>;
+}
+
+// Not set until the bot is logged in
+let readyClient: Client | undefined;
+
+/** Get the channels of a server in which there is or was a combat */
+export const getChannels = async (guildId: string): Promise<GuildData> => {
+	console.info("Getting data for ", guildId);
+	const guild = readyClient?.guilds.cache.get(guildId);
+	if (!guild)
+		throw new Error(`Guild with ID ${guildId} not found`);
+
+	const inits = await collections.activeInits?.find(
+		{ guildId, channelName: { $exists: true, $ne: "" } },
+		{ projection: { _id: 0, channelId: 1, categoryName: 1, channelName: 1, endedAt: 1 } }
+	).toArray() ?? [];
+	const channels: GuildData["channels"] = {};
+	const endedChannels: GuildData["endedChannels"] = {};
+	for (const { channelId, categoryName, channelName, endedAt } of inits) {
+		if (endedAt === undefined)
+			(channels[categoryName] ??= {})[channelId] = channelName;
+		else
+			endedChannels[channelId] = channelName;
 	}
+	return { metadata: { guildName: guild.name }, channels, endedChannels };
 };
 
 /** Catch up with the combats which changed or ended while the bot was offline */
-const checkTrackedMessages = async (client: ClientWithCommands) => {
-	const inits = await collections.activeInits?.find({ endedAt: { $exists: false } }).toArray() ?? [];
+const checkTrackedMessages = async (client: Client) => {
+	const inits = await collections.activeInits?.find(activeOnly).toArray() ?? [];
 	for (const { channelId, messageId, content } of inits) {
 		try {
 			const channel = await client.channels.fetch(channelId);
@@ -34,83 +59,11 @@ const checkTrackedMessages = async (client: ClientWithCommands) => {
 	}
 };
 
-let getChannels: (guildId: string) => Promise<ChannelData>;
-let isMessagePinned: (channelId: string, messageId: string) => Promise<boolean>;
-export { getChannels, isMessagePinned };
-
 export default {
 	name: Events.ClientReady,
 	once: true,
-	async execute(client: ClientWithCommands) {
-		getChannels = async (guildId: string): Promise<ChannelData> => {
-			console.log("Getting data for ", guildId);
-			// Fetch the guild by ID
-			const guild = client.guilds.cache.get(guildId);
-			if (!guild) {
-				throw new Error(`Guild with ID ${guildId} not found`);
-			}
-
-			const trackedChannels = ((await collections?.activeInits?.find({ guildId, channelName: { $exists: true, $ne: "" } }, { projection: { _id: 0, channelId: 1, categoryName: 1, channelName: 1, endedAt: 1 } }).toArray()) || []);
-			const result = transformData(trackedChannels.filter(({ endedAt }) => endedAt === undefined));
-			removeEmptyKeys(result);
-			return {
-				metadata: {
-					guildName: guild.name
-				},
-				channels: result,
-				endedChannels: Object.fromEntries(trackedChannels.filter(({ endedAt }) => endedAt !== undefined).map(({ channelId, channelName }) => [channelId, channelName]))
-			};
-		};
-
-		isMessagePinned = async (channelId: string, messageId: string) => {
-			try {
-				// Fetch the channel
-				const channel = await client.channels.fetch(channelId);
-				if (!channel || !channel.isTextBased()) {
-					console.log(`Channel ${channelId} is not valid or not text-based.`);
-					return false;
-				}
-
-				// Fetch the message
-				const message = await channel.messages.fetch(messageId);
-				// Return the pinned status
-				return message.pinned;
-			}
-			catch {
-				return false;
-			}
-		};
-
-		await checkTrackedMessages(client).catch(error => console.log("Could not check the tracked messages: ", error));
+	async execute(client: Client) {
+		readyClient = client;
+		await checkTrackedMessages(client).catch(error => console.error("Could not check the tracked messages: ", error));
 	},
 };
-
-interface ChannelData {
-	metadata: {
-		guildName: string;
-	};
-	channels: ChannelsByCategory;
-	/** The names of the channels in which the last combat ended, by channel ID */
-	endedChannels: { [channelId: string]: string };
-}
-interface ChannelsByCategory {
-	[categoryName: string]: {
-		[channelId: string]: string; // channel name
-	};
-}
-
-function transformData(data: any): ChannelsByCategory {
-	return data.reduce((result: any, item: any) => {
-		const { categoryName, channelId, channelName } = item;
-
-		// Initialize the category if it doesn't exist
-		if (!result[categoryName]) {
-			result[categoryName] = {};
-		}
-
-		// Add channelId and channelName to the category object
-		result[categoryName][channelId] = channelName;
-
-		return result;
-	}, {});
-}

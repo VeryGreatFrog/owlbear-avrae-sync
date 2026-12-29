@@ -17,7 +17,7 @@ import tokenManager from "../managers/TokenManager";
 			<template v-else>
 				The names and health of its {{ group.size }} combatants are unknown.
 			</template>
-			The turn still works<template v-if="group.known < group.size">, also for tokens that you link to {{ group.name }} under Name Links</template>.
+			The turn still works{{ group.known < group.size ? `, also for tokens that you link to ${group.name} under Name Links` : "" }}.
 		</p>
 		<p v-if="tokenManager.shortened.nearlyFull">
 			The message is almost at Discord's limit. If it gets longer, Avrae can't update it and the tokens stop changing. Remove combatants that are no longer needed.
@@ -28,16 +28,16 @@ import tokenManager from "../managers/TokenManager";
 <style scoped>
 .notice {
 	display: grid;
-	gap: .375rem;
+	gap: 0.375rem;
 	background-color: color-mix(in srgb, var(--warning) 10%, transparent);
-	font-size: .8125rem;
+	font-size: 0.8125rem;
 	overflow-wrap: anywhere;
 }
 
 h2 {
 	display: flex;
 	align-items: center;
-	gap: .4rem;
+	gap: 0.4rem;
 	color: var(--warning);
 
 	svg {

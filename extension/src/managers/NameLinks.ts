@@ -1,8 +1,7 @@
 import type { Image } from "@owlbear-rodeo/sdk";
 import OBR from "@owlbear-rodeo/sdk";
-
 import { reactive } from "vue";
-import { getPluginId, isPlainObject } from "../helper";
+import { getPluginId, isPlainObject, isPlayerGM } from "../helper";
 
 const metadataKey = getPluginId("nameLinks");
 
@@ -17,9 +16,11 @@ const parseLinks = (value: unknown): Record<string, string> => {
 	return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
 };
 
+// Avrae combatant name -> Owlbear token name. Stored in the room, so it is shared by all scenes.
+const noLinks: Record<string, string> = {};
+
 export default reactive({
-	// Avrae combatant name -> Owlbear token name. Stored in the room, so it is shared by all scenes.
-	links: {} as Record<string, string>,
+	links: noLinks,
 
 	/** Find which combatant a token belongs to. A manual link takes priority over a matching name. */
 	findCombatantName(item: Image, combatantNames: string[]): string | undefined {
@@ -39,7 +40,7 @@ export default reactive({
 
 	/** Link a combatant to a token name. An empty token name removes the link. */
 	async setLink(combatantName: string, tokenName: string) {
-		if (await OBR.player.getRole() !== "GM")
+		if (!await isPlayerGM())
 			return;
 
 		// A token can only show one combatant, so take over the token name if another combatant was linked to it

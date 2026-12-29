@@ -1,9 +1,9 @@
 import type { BoundingBox, Image, Item, Path } from "@owlbear-rodeo/sdk";
 import OBR, { buildPath, isImage } from "@owlbear-rodeo/sdk";
 
-import { getPluginId } from "../helper";
+import { getPluginId, isPlayerGM } from "../helper";
 import nameLinks from "./NameLinks";
-import { roundedRect } from "./TokenCreators";
+import { getTokenSize, roundedRect } from "./TokenCreators";
 import tokenManager from "./TokenManager";
 
 const highlightKey = getPluginId("highlight");
@@ -24,9 +24,7 @@ const wait = async (ms: number) => new Promise(resolve => setTimeout(resolve, ms
 
 /** A ring around a token, which is a bit larger than the token itself */
 const buildRing = (item: Image, { center }: BoundingBox, sceneDpi: number) => {
-	// Use the size of the image, as the bounding box grows when a token is rotated
-	const width = Math.abs(item.image.width * item.scale.x) / item.grid.dpi * sceneDpi;
-	const height = Math.abs(item.image.height * item.scale.y) / item.grid.dpi * sceneDpi;
+	const { width, height } = getTokenSize(item, sceneDpi);
 	const radius = Math.max(width, height) / 2 + sceneDpi * 0.12;
 
 	return buildPath()
@@ -96,7 +94,7 @@ const moveViewTo = async (tokens: Image[], sceneDpi: number) => {
 
 /** Whether the view may be moved to a token. For players, this would show where hidden tokens and tokens in the fog are. */
 const canShowTokens = async () => {
-	if (await OBR.player.getRole() !== "GM")
+	if (!await isPlayerGM())
 		return false;
 
 	if (!await OBR.scene.isReady()) {

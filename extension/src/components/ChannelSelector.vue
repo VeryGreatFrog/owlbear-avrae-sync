@@ -1,112 +1,108 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import IconConfirm from "~icons/lucide/check";
+import IconChannel from "~icons/lucide/message-square";
+import IconEdit from "~icons/lucide/pencil";
+import IconServer from "~icons/lucide/server";
+import IconDisconnected from "~icons/lucide/unplug";
 import room from "../managers/ChannelConnection";
 import { socket } from "../socket";
 import { useIsGM } from "../useIsGM";
-import OBR from "@owlbear-rodeo/sdk";
-import IconConfirm from "~icons/lucide/check";
-import IconEdit from "~icons/lucide/pencil";
-import IconDisconnected from "~icons/lucide/unplug";
+
+/** What the backend knows about a server, see backend/src/discord-bot/events/ready.ts */
+interface GuildData {
+	metadata: {
+		guildName: string;
+	};
+	/** The names of the channels with a combat, by category name and channel ID */
+	channels: Record<string, Record<string, string>>;
+	/** The names of the channels in which the last combat ended, by channel ID */
+	endedChannels?: Record<string, string>;
+}
 
 const isGM = useIsGM();
 
+// What is in the input, which is only saved in the room once it is confirmed
 const guildId = ref(room.guildId);
-onMounted(() => {
-	guildId.value = room.guildId
-})
-const isLoadingGuild = ref(false)
-
+const guildData = ref<GuildData>();
+const isLoadingGuild = ref(false);
 const isEditingGuild = ref(false);
-const guildData = ref<Response["data"] | null>();
-
-const updateGuild = async (shouldSet = true,) => {
-	isEditingGuild.value = false
-	if (shouldSet) await room.setGuild(guildId.value, true);
-
-
-	if (room.guildId !== "")  {
-		isLoadingGuild.value = true
-		socket.emit("getChannels", room.guildId, async (response: Response) => {
-			if (response.data) {
-				// Stay connected to a channel without a combat, so that its next combat is picked up
-				guildData.value = response.data;
-			}
-			else {
-				guildData.value = null;
-				//OBR.notification.show("Could not retrieve this server", "WARNING")
-			}
-			isLoadingGuild.value = false
-		}) 
-	} else {
-		guildData.value = null
-		isLoadingGuild.value = false
-	}
-}
-watch(() => guildId.value, () => {
-	updateGuild()
-});
-updateGuild(false)
-
-interface Response {
-	status: "ok" | "error";
-	error?: any;
-	data: {
-		metadata: {
-			guildName: string;
-		};
-		channels: Record<string, Record<string, string>>;
-		endedChannels?: Record<string, string>;
-	};
-}
-
-const channelName = computed(() => {
-	if (!guildData?.value?.channels) return "No valid channel"
-	const combinedObject = Object.values(guildData.value.channels).reduce((acc, child) => {
-		return { ...acc, ...child };
-	}, {});
-
-	return combinedObject[room.channelId]
-})
-
-// The connected channel is not in the list while it has no combat
-const waitingChannel = computed(() => {
-	if (room.channelId === "" || channelName.value) return undefined;
-	return guildData.value?.endedChannels?.[room.channelId] ?? "This channel";
-})
-
-const isEditingChannel = ref(false)
-const onSelectChannel = async (event: Event) => {
-	await room.setChannel((event.target as HTMLSelectElement).value, true)
-	isEditingChannel.value = false;
-}
-
-// Another GM can change the server as well
-watch(() => room.guildId, (id) => {
-	if (id !== guildId.value) guildId.value = id;
-})
-
+const isEditingChannel = ref(false);
 // Whether the backend can be reached at all
 const isOnline = ref(true);
+
+const loadGuild = () => {
+	isEditingGuild.value = false;
+	if (room.guildId === "") {
+		guildData.value = undefined;
+		isLoadingGuild.value = false;
+		return;
+	}
+	isLoadingGuild.value = true;
+	socket.emit("getChannels", room.guildId, (response: { data?: GuildData }) => {
+		// Stay connected to a channel without a combat, so that its next combat is picked up
+		guildData.value = response.data;
+		isLoadingGuild.value = false;
+	});
+};
+const saveGuild = async () => {
+	isEditingGuild.value = false;
+	await room.setGuild(guildId.value);
+	loadGuild();
+};
+loadGuild();
+
+watch(guildId, saveGuild);
+// Another GM can change the server as well
+watch(() => room.guildId, (id) => {
+	guildId.value = id;
+});
+watch(isEditingGuild, (isEditing) => {
+	if (isEditing)
+		isEditingChannel.value = false;
+});
+
+const onSelectChannel = async (event: Event) => {
+	await room.setChannel((event.target as HTMLSelectElement).value);
+	isEditingChannel.value = false;
+};
+
 const onConnect = () => {
 	isOnline.value = true;
 	// An answer which was under way when the connection was lost never arrives
-	void updateGuild(false);
+	loadGuild();
 };
 const onOffline = () => {
 	isOnline.value = false;
+};
+const onUpdateGuild = (id: string) => {
+	if (id === room.guildId)
+		loadGuild();
 };
 onMounted(() => {
 	socket.on("connect", onConnect);
 	socket.on("disconnect", onOffline);
 	socket.on("connect_error", onOffline);
+	socket.on("updateGuild", onUpdateGuild);
 });
 onUnmounted(() => {
 	socket.off("connect", onConnect);
 	socket.off("disconnect", onOffline);
 	socket.off("connect_error", onOffline);
+	socket.off("updateGuild", onUpdateGuild);
 });
 
 const hasCombats = computed(() => Object.keys(guildData.value?.channels ?? {}).length > 0);
+
+/** The name of the connected channel, when it has a combat */
+const connectedName = computed(() => Object.values(guildData.value?.channels ?? {}).find(channels => room.channelId in channels)?.[room.channelId]);
+
+/** The name of the connected channel while it has no combat, as it is not in the list then */
+const waitingName = computed(() => {
+	if (room.channelId === "" || connectedName.value !== undefined)
+		return undefined;
+	return guildData.value?.endedChannels?.[room.channelId] ?? "This channel";
+});
 
 /** What is missing before the tokens can follow a combat, if anything */
 const problem = computed(() => {
@@ -138,19 +134,6 @@ const problem = computed(() => {
 			: "There is no active combat in this server. Start one in Discord with !init begin, then choose its channel or thread here."
 	} as const;
 });
-
-watch(() => isEditingGuild.value, () => {
-	if (isEditingGuild.value) {
-		isEditingChannel.value = false
-	}
-})
-
-
-socket.on("updateGuild", async (serverId) => {
-	if (serverId === room.guildId) {
-		await updateGuild(false)
-	}
-})
 </script>
 
 <template>
@@ -163,7 +146,7 @@ socket.on("updateGuild", async (serverId) => {
 			</p>
 		</div>
 		<div class="row">
-			<span class="muted">Server</span>
+			<span class="label muted"><IconServer /> Server</span>
 			<template v-if="!isEditingGuild && !(isGM && room.guildId === '')">
 				<span v-if="guildData?.metadata.guildName" class="value">{{ guildData.metadata.guildName }}</span>
 				<span v-else-if="room.guildId === ''" class="value muted">None</span>
@@ -173,30 +156,38 @@ socket.on("updateGuild", async (serverId) => {
 				</button>
 			</template>
 			<template v-else>
-				<input v-model.lazy="guildId" type="text" placeholder="Enter a server ID" aria-label="Server ID"
-					pattern="\d{16,}" title="Enter a valid server ID" @blur="isEditingGuild = false">
-				<button type="button" class="quiet icon" title="Confirm" aria-label="Confirm" @click="updateGuild()">
+				<input
+					v-model.lazy="guildId" type="text" placeholder="Enter a server ID" aria-label="Server ID"
+					pattern="\d{16,}" title="Enter a valid server ID" @blur="isEditingGuild = false"
+				>
+				<button type="button" class="quiet icon" title="Confirm" aria-label="Confirm" @click="saveGuild()">
 					<IconConfirm />
 				</button>
 			</template>
 		</div>
 		<div v-if="guildData?.channels" class="row">
-			<span class="muted">Channel</span>
+			<span class="label muted"><IconChannel /> Channel</span>
 			<template v-if="!isEditingChannel && !(isGM && room.channelId === '' && hasCombats)">
-				<span v-if="channelName" class="value">{{ channelName }}</span>
+				<span v-if="connectedName" class="value">{{ connectedName }}</span>
 				<span v-else-if="room.channelId === ''" class="value muted">None</span>
-				<span v-else class="value">{{ waitingChannel }} <span class="muted">(waiting for the next combat)</span></span>
+				<span v-else class="value">{{ waitingName }} <span class="muted">(waiting for the next combat)</span></span>
 				<button v-if="isGM && (hasCombats || room.channelId !== '')" type="button" class="quiet icon" title="Change channel" aria-label="Change channel" @click="isEditingChannel = true">
 					<IconEdit />
 				</button>
 			</template>
 			<select v-else :value="room.channelId" class="wide" aria-label="Channel" @change="onSelectChannel" @blur="isEditingChannel = false">
-				<option v-if="waitingChannel" :value="room.channelId">{{ waitingChannel }} (no combat)</option>
-				<option v-if="Object.keys(guildData.channels).length === 0" disabled value="d"> No channels found in this server. Have you started Avrae Initiative?</option>
-				<option v-else value="">{{ room.channelId === "" ? "Choose a channel or thread" : "No channel" }}</option>
-				<optgroup v-for="catChannels, cat of guildData.channels" :key="cat" :label="cat.toLowerCase()">
-					<option v-for="channelName, channelId in catChannels" :key="channelId" :value="channelId">
-						{{ channelName }}
+				<option v-if="waitingName" :value="room.channelId">
+					{{ waitingName }} (no combat)
+				</option>
+				<option v-if="!hasCombats" disabled value="d">
+					No channels found in this server. Have you started Avrae Initiative?
+				</option>
+				<option v-else value="">
+					{{ room.channelId === "" ? "Choose a channel or thread" : "No channel" }}
+				</option>
+				<optgroup v-for="channels, category of guildData.channels" :key="category" :label="category.toLowerCase()">
+					<option v-for="name, channelId in channels" :key="channelId" :value="channelId">
+						{{ name }}
 					</option>
 				</optgroup>
 			</select>
@@ -210,15 +201,27 @@ socket.on("updateGuild", async (serverId) => {
 <style scoped>
 .connection {
 	display: grid;
-	gap: .125rem;
+	gap: 0.125rem;
 }
 
 .row {
 	display: grid;
-	grid-template-columns: 4rem minmax(0, 1fr) var(--control-height);
-	gap: .5rem;
+	grid-template-columns: 5rem minmax(0, 1fr) var(--control-height);
+	gap: 0.5rem;
 	align-items: center;
 	min-height: var(--control-height);
+}
+
+.label {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+
+	svg {
+		flex: none;
+		width: 14px;
+		height: 14px;
+	}
 }
 
 .value {
@@ -231,14 +234,14 @@ socket.on("updateGuild", async (serverId) => {
 
 .problem {
 	display: grid;
-	gap: .25rem;
-	margin-bottom: .375rem;
-	font-size: .8125rem;
+	gap: 0.25rem;
+	margin-bottom: 0.375rem;
+	font-size: 0.8125rem;
 
 	h2 {
 		display: flex;
 		align-items: center;
-		gap: .4rem;
+		gap: 0.4rem;
 		color: var(--warning);
 	}
 

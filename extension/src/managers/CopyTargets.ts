@@ -21,7 +21,7 @@ const copy = async (text: string) => {
 
 /** Show the text with a copy button, as a click inside the extension is allowed to copy */
 const openCopyWindow = async (text: string, note: string, anchorElementId: string) => {
-	const url = new URL("/targets.html", window.location.href);
+	const url = new URL("/pages/targets.html", window.location.href);
 	// What is after the # is not sent to the server
 	url.hash = new URLSearchParams({ text, note }).toString();
 	await OBR.popover.open({
@@ -76,7 +76,7 @@ const copyTargets = async (items: Item[], elementId: string) => {
 export const initCopyTargets = async () => OBR.contextMenu.create({
 	id: getPluginId("copyTargets"),
 	icons: [{
-		icon: "/targets.svg",
+		icon: "/icons/targets.svg",
 		label: "Copy Avrae targets",
 		filter: { every: [{ key: "layer", value: "CHARACTER" }, { key: "type", value: "IMAGE" }] }
 	}],

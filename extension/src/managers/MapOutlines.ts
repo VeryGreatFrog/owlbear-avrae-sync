@@ -158,7 +158,7 @@ export const getMapPoints = (item: Drawing) => getOutline(item).contours.flat().
 /** The points which Owlbear saved for a path, which includes the control points of its curves */
 const getRawPoints = (item: Drawing) => isPath(item)
 	? item.commands.flatMap((command) => {
-			const values = command.slice(1, command[0] === Command.CONIC ? 5 : undefined) as number[];
+			const values = command.slice(1, command[0] === Command.CONIC ? 5 : undefined);
 			return Array.from({ length: values.length / 2 }, (_, index) => ({ x: values[index * 2], y: values[index * 2 + 1] }));
 		})
 	: getOutline(item).contours.flat();

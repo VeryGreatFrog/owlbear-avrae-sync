@@ -1,11 +1,41 @@
-import type { BoundingBox, Image, Item, Metadata, PathCommand } from "@owlbear-rodeo/sdk";
-import OBR, { buildImage, buildPath, buildText, Command } from "@owlbear-rodeo/sdk";
-
-import { capitalizeFirstLetter, getPluginId } from "../helper";
+import type { BoundingBox, Image, Item, Metadata, PathCommand, TextContent } from "@owlbear-rodeo/sdk";
+import { buildImage, buildPath, buildText, Command } from "@owlbear-rodeo/sdk";
+import { capitalizeFirstLetter } from "../helper";
 import { buildDeadMarkerCommands } from "./DeadMarkerShape";
 import { getEffectMarkers } from "./EffectIcons";
+import { createMarker } from "./Markers";
 
 const urlBase = import.meta.env.DEV ? "http://localhost:5173" : "https://owlbear-avrae-sync.com";
+
+const getCenter = ({ min, max }: BoundingBox) => ({ x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 });
+
+/** How large a token is on the map. Its bounding box is no use for that, as it grows when the token is rotated. */
+export const getTokenSize = ({ image, scale, grid }: Image, sceneDpi: number) => ({
+	width: Math.abs(image.width * scale.x) / grid.dpi * sceneDpi,
+	height: Math.abs(image.height * scale.y) / grid.dpi * sceneDpi
+});
+
+/** White text in the middle of a box */
+const centerText = (plainText: string, box: { width: number; height: number }, style: { fontSize: number; fontWeight?: number; strokeWidth?: number }): TextContent => ({
+	plainText,
+	type: "PLAIN",
+	style: {
+		fillColor: "white",
+		fillOpacity: 1,
+		strokeColor: "black",
+		strokeOpacity: 1,
+		strokeWidth: 0,
+		textAlign: "CENTER",
+		textAlignVertical: "MIDDLE",
+		fontFamily: "roboto",
+		fontWeight: 400,
+		lineHeight: 1,
+		padding: 0,
+		...style
+	},
+	richText: [],
+	...box
+});
 
 /** The health bar sits above the grid cells of the token, and is always a whole number of cells wide */
 const getBarBox = (item: Image, boundingBox: BoundingBox, sceneDpi: number) => {
@@ -16,11 +46,10 @@ const getBarBox = (item: Image, boundingBox: BoundingBox, sceneDpi: number) => {
 
 	// Only the width depends on the token, so the bar looks the same on every size
 	const height = sceneDpi * 0.09;
-	const centerX = (boundingBox.min.x + boundingBox.max.x) / 2;
-	const centerY = (boundingBox.min.y + boundingBox.max.y) / 2;
+	const center = getCenter(boundingBox);
 	// Tokens can be smaller than their cells, but the bar should not be inside them
-	const top = Math.min(boundingBox.min.y, centerY - sceneDpi * rows / 2);
-	return { width, height, position: { x: centerX - width / 2, y: top - height } };
+	const top = Math.min(boundingBox.min.y, center.y - sceneDpi * rows / 2);
+	return { width, height, position: { x: center.x - width / 2, y: top - height } };
 };
 
 /** The outline of a rectangle, with separate corner radii for its left and right side */
@@ -104,27 +133,7 @@ const buildBar = (item: Image, boundingBox: BoundingBox, sceneDpi: number, { nam
 		.visible(item.visible)
 		.metadata(metadata)
 		.disableAttachmentBehavior(["SCALE"])
-		.text({
-			plainText: label,
-			type: "PLAIN",
-			style: {
-				fillColor: "white",
-				fillOpacity: 1,
-				strokeColor: "black",
-				strokeOpacity: 1,
-				strokeWidth: sceneDpi * 0.008,
-				textAlign: "CENTER",
-				textAlignVertical: "MIDDLE",
-				fontFamily: "roboto",
-				fontSize: height * 0.85,
-				fontWeight: 400,
-				lineHeight: 1,
-				padding: 0
-			},
-			richText: [],
-			width,
-			height
-		})
+		.text(centerText(label, { width, height }, { fontSize: height * 0.85, strokeWidth: sceneDpi * 0.008 }))
 		.position(position)
 		.build();
 	return [...parts, text];
@@ -137,16 +146,16 @@ export const buildHealthToken = (item: Image, boundingBox: BoundingBox, [hp, max
 		color: "#db2525",
 		// Always show a bit of health, also when a combatant is down
 		fraction: maxHp > 0 ? Math.max(0.02, hp / maxHp) : 0,
-		metadata: { [getPluginId("metadata")]: { isHealth: true } }
+		metadata: createMarker("isHealth")
 	});
 
 // Avrae does not share the exact health of these combatants, so each status has a fixed length
 const healthStatuses: Record<string, { color: string; fraction: number }> = {
-	Healthy: { color: "#27a211", fraction: 1 },
-	Injured: { color: "#e0ce1d", fraction: 0.75 },
-	Bloodied: { color: "#d56b14", fraction: 0.4 },
-	Critical: { color: "#cf242f", fraction: 0.1 },
-	Dead: { color: "#211919", fraction: 1 },
+	"Healthy": { color: "#27a211", fraction: 1 },
+	"Injured": { color: "#e0ce1d", fraction: 0.75 },
+	"Bloodied": { color: "#d56b14", fraction: 0.4 },
+	"Critical": { color: "#cf242f", fraction: 0.1 },
+	"Dead": { color: "#211919", fraction: 1 },
 	// Avrae uses this for combatants without a maximum health
 	"Very Dead": { color: "#211919", fraction: 1 }
 };
@@ -155,20 +164,19 @@ export const isDead = (hpStatus?: string) => hpStatus === "Dead" || hpStatus ===
 
 /** A red X over the whole token. It remembers whose death it shows, as it stays when that combatant leaves the combat. */
 export const buildDeadMarker = (item: Image, boundingBox: BoundingBox, combatantName: string, sceneDpi: number) => {
-	const width = Math.abs(item.image.width * item.scale.x) / item.grid.dpi * sceneDpi;
-	const height = Math.abs(item.image.height * item.scale.y) / item.grid.dpi * sceneDpi;
+	const { width, height } = getTokenSize(item, sceneDpi);
 	const size = Math.min(width, height) * 0.85;
 
 	return buildPath()
 		.name(`${item.text.plainText}: Dead Marker`)
 		.attachedTo(item.id)
-		.metadata({ [getPluginId("metadata")]: { isHealthStatus: true, deadCombatant: combatantName } })
+		.metadata(createMarker("isHealthStatus", { deadCombatant: combatantName }))
 		.visible(item.visible)
 		.locked(true)
 		// Clicks should reach the token below it
 		.disableHit(true)
 		.layer("ATTACHMENT")
-		.position({ x: (boundingBox.min.x + boundingBox.max.x) / 2, y: (boundingBox.min.y + boundingBox.max.y) / 2 })
+		.position(getCenter(boundingBox))
 		.commands(buildDeadMarkerCommands(size))
 		.fillColor("#cd5858")
 		.fillOpacity(1)
@@ -180,7 +188,7 @@ export const buildDeadMarker = (item: Image, boundingBox: BoundingBox, combatant
 
 /** Avrae only shows a status instead of numbers for private combatants, which are the creatures of the DM */
 export const buildHealthStatusToken = (item: Image, boundingBox: BoundingBox, combatantName: string, hpStatus: string, sceneDpi: number, isOutdated = false): Item[] => {
-	const metadata = { [getPluginId("metadata")]: { isHealthStatus: true } };
+	const metadata = createMarker("isHealthStatus");
 	const bar = buildBar(item, boundingBox, sceneDpi, {
 		name: `${hpStatus} Bar`,
 		label: `${hpStatus}${isOutdated ? " ?" : ""}`,
@@ -209,7 +217,7 @@ export const buildArmorClassToken = (item: Image, boundingBox: BoundingBox, ac: 
 	const height = sceneDpi * 0.23;
 	const margin = sceneDpi * 0.02;
 	const position = { x: bar.position.x + bar.width - width - margin, y: bar.position.y + bar.height + margin };
-	const metadata = { [getPluginId("metadata")]: { isArmorClass: true } };
+	const metadata = createMarker("isArmorClass");
 
 	const shield = buildPath()
 		.name(`${item.text.plainText}: Armor Class`)
@@ -238,27 +246,7 @@ export const buildArmorClassToken = (item: Image, boundingBox: BoundingBox, ac: 
 		.visible(item.visible)
 		.metadata(metadata)
 		.disableAttachmentBehavior(["SCALE"])
-		.text({
-			plainText: `${ac}`,
-			type: "PLAIN",
-			style: {
-				fillColor: "white",
-				fillOpacity: 1,
-				strokeColor: "black",
-				strokeOpacity: 1,
-				strokeWidth: 0,
-				textAlign: "CENTER",
-				textAlignVertical: "MIDDLE",
-				fontFamily: "roboto",
-				fontSize: sceneDpi * 0.115,
-				fontWeight: 400,
-				lineHeight: 1,
-				padding: 0
-			},
-			richText: [],
-			width,
-			height
-		})
+		.text(centerText(`${ac}`, { width, height }, { fontSize: sceneDpi * 0.115 }))
 		.position(position)
 		.build();
 	return [shield, text];
@@ -267,28 +255,20 @@ export const buildArmorClassToken = (item: Image, boundingBox: BoundingBox, ac: 
 const imageSize = 256;
 
 /** An icon for each condition and effect, from the bottom left corner of the token. Without an icon, it gets a badge with letters. */
-export const buildConditionTokens = async (item: Image, boundingBox: BoundingBox, conditions: string, sceneDpi: number) => {
-	const scale = item.scale.x;
-	let width = 4;
-
-	if (scale >= 1.75) {
-		width = 6;
-	}
-	if (scale >= 2.75) {
-		width = 8;
-	}
-
-	const virtualGrid = imageSize * width;
+export const buildConditionTokens = (item: Image, boundingBox: BoundingBox, conditions: string, sceneDpi: number) => {
+	// How many icons are next to each other, so that they do not get too large on large tokens
+	const columns = item.scale.x >= 2.75 ? 8 : item.scale.x >= 1.75 ? 6 : 4;
+	const virtualGrid = imageSize * columns;
 	const imageScale = { x: item.scale.x * item.image.width / virtualGrid, y: item.scale.y * item.image.height / virtualGrid };
 	// The size of an icon on the map
 	const cellWidth = Math.abs(imageScale.x) * imageSize / item.grid.dpi * sceneDpi;
 	const cellHeight = Math.abs(imageScale.y) * imageSize / item.grid.dpi * sceneDpi;
 
 	return getEffectMarkers(conditions).flatMap(({ name, icon, letters }, index): Item[] => {
-		const spacesUp = Math.floor(index / width);
-		const spacesRight = index % width;
+		const spacesUp = Math.floor(index / columns);
+		const spacesRight = index % columns;
 		const itemName = `${item.text.plainText}: ${capitalizeFirstLetter(name)}`;
-		const metadata = { [getPluginId("metadata")]: { isCondition: true } };
+		const metadata = createMarker("isCondition");
 
 		if (icon !== undefined) {
 			return [
@@ -337,52 +317,30 @@ export const buildConditionTokens = async (item: Image, boundingBox: BoundingBox
 			.visible(item.visible)
 			.layer("TEXT")
 			.disableHit(true)
-			.text({
-				plainText: letters ?? "",
-				type: "PLAIN",
-				style: {
-					fillColor: "white",
-					fillOpacity: 1,
-					strokeColor: "black",
-					strokeOpacity: 1,
-					strokeWidth: 0,
-					textAlign: "CENTER",
-					textAlignVertical: "MIDDLE",
-					fontFamily: "roboto",
-					fontSize: size * 0.5,
-					fontWeight: 700,
-					lineHeight: 1,
-					padding: 0
-				},
-				richText: [],
-				width: cellWidth,
-				height: cellHeight
-			})
+			.text(centerText(letters ?? "", { width: cellWidth, height: cellHeight }, { fontSize: size * 0.5, fontWeight: 700 }))
 			.build();
 		return [badge, text];
 	});
 };
 
-export const buildCurrentTurnToken = async (item: Image, boundingBox: BoundingBox) => {
-	const sceneDpi = await OBR.scene.grid.getDpi();
+/** An arrow above the token */
+export const buildCurrentTurnToken = (item: Image, boundingBox: BoundingBox, sceneDpi: number) => {
 	// Leave room for the health bar
 	const bar = getBarBox(item, boundingBox, sceneDpi);
 	const scale = (item.grid.dpi / sceneDpi) * 0.15;
 
-	const currentTurn = buildImage(
+	return buildImage(
 		{ height: 256, width: 256, url: `${urlBase}/util/currentTurn.svg`, mime: "image/svg" },
 		{ dpi: item.grid.dpi, offset: { x: 128, y: 256 } }
 	)
 		.name(`${item.text.plainText}: Current Turn Marker`)
 		.attachedTo(item.id)
 		.position({ x: bar.position.x + bar.width / 2, y: bar.position.y })
-		.metadata({ [getPluginId("metadata")]: { isCurrentTurn: true } })
+		.metadata(createMarker("isCurrentTurn"))
 		.locked(true)
 		.visible(item.visible)
 		.scale({ x: scale, y: scale })
 		.layer("ATTACHMENT")
 		.disableHit(true)
 		.build();
-
-	return [currentTurn];
 };

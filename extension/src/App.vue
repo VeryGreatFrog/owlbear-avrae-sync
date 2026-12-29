@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import IconHelp from "~icons/lucide/circle-question-mark";
 import IconStop from "~icons/lucide/circle-stop";
 import IconClear from "~icons/lucide/eraser";
 import IconCurrentTurn from "~icons/lucide/locate-fixed";
@@ -18,8 +19,9 @@ const isGM = useIsGM();
 
 <template>
 	<header>
-		<img src="/favicon.svg" alt="" width="28" height="28">
+		<img src="/icons/favicon.svg" alt="" width="28" height="28">
 		<h1>Initiative Leap</h1>
+		<a href="/help.html" target="_blank" class="help"><IconHelp /> Help</a>
 	</header>
 	<main>
 		<ChannelSelector />
@@ -51,23 +53,44 @@ const isGM = useIsGM();
 header {
 	display: flex;
 	align-items: center;
-	gap: .5rem;
-	padding: .625rem var(--gutter);
+	gap: 0.5rem;
+	padding: 0.625rem var(--gutter);
 	border-bottom: 1px solid var(--line);
 }
 
-main > :deep(*) {
-	padding: .75rem var(--gutter);
+.help {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	margin-left: auto;
+	color: var(--muted);
+	font-size: 0.8125rem;
+	text-decoration: none;
+
+	&:hover {
+		color: var(--text);
+		text-decoration: underline;
+	}
+
+	svg {
+		width: 14px;
+		height: 14px;
+	}
 }
 
-main > :deep(* + *), footer {
+main > :deep(*) {
+	padding: 0.75rem var(--gutter);
+}
+
+main > :deep(* + *),
+footer {
 	border-top: 1px solid var(--line);
 }
 
 .actions {
 	display: flex;
 	flex-wrap: wrap;
-	gap: .5rem;
+	gap: 0.5rem;
 
 	button {
 		flex: 1 1 auto;
@@ -85,6 +108,6 @@ main > :deep(* + *), footer {
 }
 
 footer {
-	padding: .5rem var(--gutter);
+	padding: 0.5rem var(--gutter);
 }
 </style>

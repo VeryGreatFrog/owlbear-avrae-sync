@@ -1,4 +1,4 @@
-import type { CombatantData } from "../socket";
+import type { CombatantData } from "../types";
 import { computed } from "vue";
 
 import nameLinks from "./NameLinks";

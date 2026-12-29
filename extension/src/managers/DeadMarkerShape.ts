@@ -4,7 +4,7 @@ import { Command } from "@owlbear-rodeo/sdk";
 // The width and height of the outline
 const outlineSize = 350;
 
-// The outline of public/skull.png as "x y" points, so it stays sharp on large tokens
+// The outline of the X as "x y" points, so it stays sharp on large tokens
 const outline = `
 	330 0, 333 1, 328 10, 330 11, 330 14, 321 26, 320 31, 310 47, 312 48, 317 42, 320 44, 316 50, 318 53, 315 54, 314 60, 302 71,
 	303 74, 272 109, 271 113, 259 123, 262 125, 261 128, 228 157, 218 172, 224 177, 242 203, 244 203, 244 200, 242 199, 241 193, 249 198, 250 201,

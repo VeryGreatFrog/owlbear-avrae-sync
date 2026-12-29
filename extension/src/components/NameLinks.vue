@@ -27,7 +27,9 @@ const onSelect = (combatantName: string, event: Event) => {
 		<p v-if="combatantNames.length === 0" class="muted">
 			{{ room.channelId === "" ? "Connect a channel to see its combatants." : "No combatants found in this channel." }}
 		</p>
-		<p v-else class="muted">Choose a token for combatants whose names differ.</p>
+		<p v-else class="muted">
+			Choose a token for combatants whose names differ.
+		</p>
 		<div v-if="combatantNames.length > 0 || otherLinks.length > 0" class="columns">
 			<h3>Avrae combatant</h3>
 			<h3>Owlbear token</h3>
@@ -49,7 +51,9 @@ const onSelect = (combatantName: string, event: Event) => {
 			</label>
 		</template>
 		<template v-if="otherLinks.length > 0">
-			<h3 class="other">Not in this combat</h3>
+			<h3 class="other">
+				Not in this combat
+			</h3>
 			<div v-for="[name, tokenName] in otherLinks" :key="name" class="saved">
 				<span>{{ name }}</span>
 				<span>{{ tokenName }}</span>
@@ -64,27 +68,29 @@ const onSelect = (combatantName: string, event: Event) => {
 <style scoped>
 .links {
 	display: grid;
-	gap: .375rem;
+	gap: 0.375rem;
 }
 
 .columns {
-	margin-top: .25rem;
+	margin-top: 0.25rem;
 }
 
 .other {
-	margin-top: .5rem;
+	margin-top: 0.5rem;
 }
 
-label, .saved, .columns {
+label,
+.saved,
+.columns {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	gap: .5rem;
+	gap: 0.5rem;
 	align-items: center;
 }
 
 /* The remove button shares the second column with the token name */
 .saved {
-	grid-template-columns: calc(50% - .25rem) minmax(0, 1fr) auto;
+	grid-template-columns: calc(50% - 0.25rem) minmax(0, 1fr) auto;
 }
 
 span {
