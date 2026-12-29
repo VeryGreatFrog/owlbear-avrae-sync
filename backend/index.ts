@@ -6,6 +6,7 @@ import express from "express";
 import { app } from "./src/app/app.js";
 import { initMapPictures } from "./src/app/mapPictures.js";
 import { initSocket } from "./src/app/socket.js";
+import { initApi } from "./src/database/api.js";
 import { loadMessageCache, startDatabase } from "./src/database/database.js";
 import client from "./src/discord-bot/client.js";
 import "./src/app/middleware.js";
@@ -17,9 +18,14 @@ const frontendPath = path.resolve(process.env.frontendPath ?? "../extension");
 
 await startDatabase();
 
-// Serve the extension at every address without a route of its own
 app.set("trust proxy", "loopback");
+initApi();
 initMapPictures(client);
+app.use("/api", (_req, res) => {
+	res.status(404).json({ error: "Not found" });
+});
+
+// Serve the extension at every other address
 app.use("/", express.static(frontendPath));
 app.get("/{*splat}", (_req, res) => {
 	res.send(fs.readFileSync(path.join(frontendPath, "index.html"), { encoding: "utf-8" }));

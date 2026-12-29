@@ -142,18 +142,21 @@ export const getActiveTurn = async (channelId: string) => {
 	};
 };
 
-app.get("/api/getInit/:id", async (req, res) => {
-	try {
-		const init = await collections.activeInits?.findOne({ channelId: req.params.id, channelName: { $ne: "" } });
-		if (!init)
-			res.json({ error: "No initiative for that channel found" });
-		else if (init.endedAt !== undefined)
-			res.json({ ended: true });
-		else
-			res.json(toResponse(getState(init)));
-	}
-	catch (error) {
-		console.error("Could not get the initiative: ", error);
-		res.status(500).json({ error: "Unknown server error occurred, please try again." });
-	}
-});
+/** Has to be called after the middleware is loaded, as this route needs the rate limit and the security headers */
+export const initApi = () => {
+	app.get("/api/getInit/:id", async (req, res) => {
+		try {
+			const init = await collections.activeInits?.findOne({ channelId: req.params.id, channelName: { $ne: "" } });
+			if (!init)
+				res.json({ error: "No initiative for that channel found" });
+			else if (init.endedAt !== undefined)
+				res.json({ ended: true });
+			else
+				res.json(toResponse(getState(init)));
+		}
+		catch (error) {
+			console.error("Could not get the initiative: ", error);
+			res.status(500).json({ error: "Unknown server error occurred, please try again." });
+		}
+	});
+};
