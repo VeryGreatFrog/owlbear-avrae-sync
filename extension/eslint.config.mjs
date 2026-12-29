@@ -10,7 +10,7 @@ export default antfu(
 			html: true,
 		},
 		typescript: {
-			tsconfigPath: ["tsconfig.json"],
+			tsconfigPath: "tsconfig.json",
 			filesTypeAware: ["**\/*.{ts,vue}"],
 		},
 		// stylistic eslint plugin
