@@ -27,7 +27,8 @@ export async function startDatabase() {
         // Connect to databse
         database = client.db("avraesync");
         // Get collections
-        collections.activeInits = database.collection("activeInits");
+        // Leave out undefined values, as they would come back as null
+        collections.activeInits = database.collection("activeInits", { ignoreUndefined: true });
         console.log(`MongoDB: Established connection ${database.databaseName} with ${(await database.collections()).length} collections.`);
     }
     catch (err) {
