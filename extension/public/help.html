@@ -3,9 +3,9 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<meta name="description" content="How to install and use Avrae Owlbear Sync, which shows Avrae initiative on your Owlbear Rodeo tokens.">
-	<link rel="icon" type="image/svg+xml" href="icon.svg">
-	<title>Avrae Owlbear Sync: help</title>
+	<meta name="description" content="How to install and use Initiative Leap, which shows Avrae initiative on your Owlbear Rodeo tokens.">
+	<link rel="icon" type="image/svg+xml" href="favicon.svg">
+	<title>Initiative Leap: help</title>
 	<style>
 		:root {
 			color-scheme: light dark;
@@ -189,7 +189,7 @@
 </head>
 <body>
 	<header>
-		<h1>Avrae Owlbear Sync</h1>
+		<h1>Initiative Leap</h1>
 		<p class="muted">Shows your Avrae initiative from Discord on the tokens in your Owlbear Rodeo room.</p>
 	</header>
 
@@ -198,9 +198,11 @@
 			<li><a href="#how">How it works</a></li>
 			<li><a href="#install">Install</a></li>
 			<li><a href="#combat">Run a combat</a></li>
+			<li><a href="#map">Map in Discord</a></li>
 			<li><a href="#names">Match names</a></li>
 			<li><a href="#buttons">Buttons</a></li>
 			<li><a href="#problems">Problems</a></li>
+			<li><a href="#credits">Credits</a></li>
 		</ul>
 	</nav>
 
@@ -209,8 +211,9 @@
 		<p>When you start a combat with Avrae, it pins a message with the initiative order. That message is read by a separate Discord bot, the sync bot, each time it changes, and the tokens in your room are updated to match. You keep running combat in Discord as usual. Nothing is sent back to Avrae.</p>
 		<p>A token with the same name as a combatant can show:</p>
 		<ul>
-			<li><strong>Health:</strong> a bar above the token. It has numbers when Avrae shows them, which is usually for player characters. Otherwise it says Healthy, Injured, Bloodied, Critical or Dead.</li>
-			<li><strong>Conditions:</strong> an icon for each condition on the combatant.</li>
+			<li><strong>Health:</strong> a bar above the token. It has numbers when Avrae shows them, which is usually for player characters. Otherwise it says Healthy, Injured, Bloodied, Critical or Dead. Dead creatures also get a red X, which stays after the combat. It disappears when the creature is healed in Avrae, when a living combatant with the same name joins, or when you press <strong>Clear</strong>.</li>
+			<li><strong>Armor class:</strong> a small shield in the top right corner of the token, only for player characters. Avrae doesn't say who is one, so combatants with hidden health, in a group, or with a name that ends in a number don't get a shield. A creature you add with <code>-h True</code> and a name of its own does get one, as its AC is also visible in Discord.</li>
+			<li><strong>Conditions and effects:</strong> an icon for each condition and for common effects, such as Bless, Hex or Rage. Small differences in the name don't matter, so "Blessed" and "Bless (level 2)" also work. Any other effect gets a badge with its first letters, like "TC" for Tasha's Caustic Brew.</li>
 			<li><strong>Current turn:</strong> an arrow above the token whose turn it is.</li>
 		</ul>
 
@@ -221,9 +224,10 @@
 		<p id="invite">Ask whoever gave you this extension for the bot's invite link.</p>
 		<p>Then check these permissions in the channel where you play:</p>
 		<ul>
-			<li><strong>View Channel</strong> and <strong>Read Message History</strong> are needed by the sync bot.</li>
+			<li><strong>View Channel</strong> and <strong>Read Message History</strong> are needed by the sync bot. Threads use the permissions of their channel. For a private thread, also add the sync bot to the thread by mentioning it there.</li>
 			<li><strong>Pin Messages</strong> is needed by Avrae. This is separate from Manage Messages.</li>
 		</ul>
+		<p>Type <code>/setup</code> in that channel to let the sync bot check this for you. Only you can see its answer.</p>
 
 		<h3>2. Add the extension to Owlbear Rodeo</h3>
 		<ol>
@@ -235,24 +239,42 @@
 				</div>
 			</li>
 			<li>Open your <a href="https://www.owlbear.rodeo/profile">Owlbear Rodeo profile</a>, choose <strong>Add Extension</strong> and paste the address.</li>
-			<li>Open your room and turn on <strong>Avrae Owlbear Sync</strong> in the extensions menu. Its icon appears in the top left.</li>
+			<li>Open your room and turn on <strong>Initiative Leap</strong> in the extensions menu. Its icon appears in the top left.</li>
 		</ol>
 
 		<h3>3. Connect your Discord server</h3>
 		<ol>
-			<li>In Discord, open <strong>User Settings</strong>, then <strong>Advanced</strong>, and turn on <strong>Developer Mode</strong>.</li>
-			<li>Right-click your server's icon and choose <strong>Copy Server ID</strong>. On a phone, open the server, tap its name and scroll down to find it.</li>
-			<li>In Owlbear Rodeo, open the extension, click the pencil next to <strong>Server</strong>, paste the ID and confirm with the check mark. The name of your server appears.</li>
+			<li>In Discord, type <code>/setup</code> in the channel where you play, and copy the server ID from the answer.</li>
+			<li>In Owlbear Rodeo, open the extension, paste the ID next to <strong>Server</strong> and confirm with the check mark. The name of your server appears.</li>
 		</ol>
 
 		<h2 id="combat">Run a combat</h2>
 		<ol>
 			<li>Start combat in Discord with <code>!init begin</code>. Avrae posts the initiative message and pins it.</li>
 			<li>Add everyone. Players use <code>!init join</code>, and the DM adds monsters with <code>!init madd &lt;monster&gt;</code>.</li>
-			<li>In the extension, click the pencil next to <strong>Channel</strong> and choose the channel. Only channels with an active combat are listed.</li>
-			<li>Press <strong>Force a resync</strong> to fill in the tokens right away. After that they follow every change in Avrae, as long as the GM has the room open. When a combatant leaves the combat, its token is cleared.</li>
-			<li>After <code>!init end</code>, press <strong>Clear</strong> to remove what is left on the tokens. For the next combat you may have to choose the channel again.</li>
+			<li>In the extension, choose the channel next to <strong>Channel</strong>. Only channels with an active combat are listed. Combats in threads and forum posts work too, and are listed under the name of their channel.</li>
+			<li>The tokens are filled in right away and follow every change in Avrae, as long as the GM has the room open. When a combatant leaves the combat, its token is cleared, except for the X on a dead creature.</li>
+			<li>After <code>!init end</code>, the tokens are cleared, except for the X on dead creatures. The channel stays connected, so the next combat you start there shows up by itself.</li>
 		</ol>
+
+		<h3 id="list">See the initiative order</h3>
+		<p>The extension lists the round and everyone's initiative, health and effects, as Avrae shows them in Discord. The highlighted line is the current turn. The GM can click a combatant to move their own view to its token.</p>
+
+		<h3 id="targets">Target tokens in Avrae</h3>
+		<p>Select the tokens you want to hit, right-click one and choose <strong>Copy Avrae targets</strong>. Paste the result behind your command, for example <code>!cast fireball -t "GO1" -t "OR2"</code>. If your browser doesn't allow copying from the map, a small window opens with a Copy button. Tokens that don't match a single combatant are left out, and you see which ones.</p>
+
+		<h2 id="map">Map in Discord</h2>
+		<p>Players who follow the combat on their phone can see the map in Discord. The sync bot posts a picture in the channel of the combat at the start of every turn and after tokens move, and removes the one before it, without sending a notification.</p>
+		<ol>
+			<li>Give the sync bot the <strong>Send Messages</strong> and <strong>Attach Files</strong> permissions in the channel. In a thread, it needs <strong>Send Messages in Threads</strong> instead of Send Messages.</li>
+			<li>Type <code>/map link</code> in the channel or thread of the combat. You get a code which only you can see.</li>
+			<li>In the extension, choose that channel and enter the code under <strong>Map in Discord</strong>. Only the GM sees this. The code links the browser you use, so do this again in another browser.</li>
+			<li>Press <strong>Preview</strong> and check the picture. Then press <strong>Start posting</strong>.</li>
+		</ol>
+		<p>The GM has to keep the room open. When tokens move during a turn, a new picture follows once they have stood still for about 6 seconds. Moves of hidden tokens and tokens in the fog don't post anything. Changes to the fog show up in the next picture, or when you press <strong>Post now</strong>. To stop, press <strong>Stop</strong> in the extension or type <code>/map unlink</code> in the channel.</p>
+		<p>On a large map, tokens can be too small to see on a phone. The bot then adds a second picture below the map, zoomed in on the tokens in the initiative, or on all tokens when none of them match. It is left out when the tokens are far apart. You can turn it off with <strong>Add a close-up when tokens are small on the map</strong>.</p>
+		<p>The message also lists how far the 10 nearest tokens are from the one whose turn it is. The picture shows the distance next to the name of every token. Distances use the grid scale and measurement of your scene. On a square grid, large tokens are measured from their nearest square. On a hex grid, it is from middle to middle. Elevation is not included. There are no distances when players can't see the token whose turn it is, when several tokens share the turn, or on isometric grids. Tokens without a text label only have their distance on the picture.</p>
+		<p>Hidden tokens and everything in the fog are left out. This only works with Owlbear's own fog. Nothing is posted for scenes with Dynamic Fog or Smoke &amp; Spectre, or when something in the scene can't be read. The extension then says why. Pictures are close to what players see in Owlbear, but not an exact copy. When fog shapes overlap, the picture can show less than Owlbear does.</p>
 
 		<h2 id="names">Match names</h2>
 		<p>A token is matched by its <strong>text label</strong>, the text shown with the token on the map. Capitals and spaces don't matter, so "Goblin 1" matches "goblin1". If you rename a token during combat, it is checked again after a moment.</p>
@@ -265,27 +287,36 @@
 			<dt>Force a resync</dt>
 			<dd>Fetches the initiative again and redraws every matching token.</dd>
 			<dt>Clear</dt>
-			<dd>Removes all health bars, conditions and turn markers from the scene. Press <strong>Force a resync</strong> to bring them back.</dd>
+			<dd>Removes all health bars, armor classes, conditions, turn markers and the X on dead creatures from the scene. Press <strong>Force a resync</strong> to bring them back for everyone who is still in the combat.</dd>
 			<dt>Clear &amp; Stop</dt>
 			<dd>Does the same, and also disconnects the channel. Use it as the GM.</dd>
 		</dl>
 
 		<h2 id="problems">Problems</h2>
 		<dl>
-			<dt>"This is not a valid server"</dt>
+			<dt>"Server not found"</dt>
 			<dd>Check the server ID, and that the sync bot has been added to that server.</dd>
-			<dt>My channel is not in the list</dt>
-			<dd>Check that Avrae's initiative message is pinned. If it isn't, give Avrae the <strong>Pin Messages</strong> permission or pin the message yourself. Also check that the channel can be seen by the sync bot.</dd>
+			<dt>"Can't reach Initiative Leap"</dt>
+			<dd>The extension lost its connection and keeps trying to restore it. Tokens keep their last state until then.</dd>
+			<dt>My channel or thread is not in the list</dt>
+			<dd>Type <code>/setup</code> there to check the permissions. Then check that Avrae's initiative message is pinned. If it isn't, give Avrae the <strong>Pin Messages</strong> permission or pin the message yourself. Also check that the channel can be seen by the sync bot, and that the bot has been added if it is a private thread.</dd>
 			<dt>The channel is connected, but no combatants show up</dt>
 			<dd>Start the combat without a custom name. Combats started with <code>-name</code> can't always be read.</dd>
 			<dt>A token shows nothing</dt>
 			<dd>Check that it has a text label that matches the name in Avrae, or link it under Name Links. Then press <strong>Force a resync</strong>.</dd>
 			<dt>"Avrae shortened the initiative"</dt>
-			<dd>Avrae leaves things out of its message in large combats, and the extension shows what is missing. A group with more than 7 combatants becomes one line, so its tokens keep their last known health, marked with "?". When the message gets too long, conditions are left out for everyone, and tokens keep their last known ones. Everything is up to date again once Avrae shows it. If the message is still too long after that, Avrae can't update it at all, so remove combatants you no longer need.</dd>
+			<dd>Avrae leaves things out of its message in large combats, and the extension shows what is missing. A group with more than 7 combatants becomes one line, so its tokens keep their last known health, marked with "?". When the message gets too long, armor class and conditions are left out for everyone, and tokens keep their last known ones. Everything is up to date again once Avrae shows it. If the message is still too long after that, Avrae can't update it at all, so remove combatants you no longer need.</dd>
 			<dd>If a whole group was added at once, the names in it are unknown. Link the group to its tokens under Name Links to still see its turn.</dd>
+			<dt>The tokens are not cleared after a combat</dt>
+			<dd>That only happens after <code>!init end</code>. If Avrae's message was deleted or unpinned instead, the tokens keep their last state, so press <strong>Clear</strong>.</dd>
 			<dt>A token is behind</dt>
 			<dd>Tokens that someone has selected are updated once they are deselected.</dd>
+			<dt>A note shows up as letters</dt>
+			<dd>Avrae puts notes in the same list as effects, so a short note can look like one. Notes of more than five words are left out.</dd>
 		</dl>
+
+		<h2 id="credits">Credits</h2>
+		<p>The effect icons are from <a href="https://game-icons.net">Game-icons.net</a>, made by <a href="https://lorcblog.blogspot.com">Lorc</a>, <a href="https://delapouite.com">Delapouite</a>, <a href="https://opengameart.org/content/95-game-icons">Sbed</a>, Skoll and Zeromancer, and used under the <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> license. They were recolored and given an outline. Each icon file names its own author.</p>
 	</main>
 
 	<script src="help.js"></script>

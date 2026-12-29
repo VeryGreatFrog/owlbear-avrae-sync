@@ -14,6 +14,7 @@ export interface CombatantData {
 	hp?: number;
 	maxHp?: number;
 	thp?: number;
+	/** Left out for everyone who may not be a player character */
 	ac?: number;
 
 	// Anyone
@@ -22,6 +23,9 @@ export interface CombatantData {
 
 	/** Part of a group which Avrae shows as one line, so everything but the turn is the last known state */
 	isHidden?: boolean;
+	initiative?: number;
+	/** The name of the group it is in */
+	group?: string;
 	/** Only set for a group which Avrae shows as one line: how many combatants are in it */
 	groupSize?: number;
 }
@@ -35,6 +39,12 @@ export interface Shortened {
 	/** The groups which are shown as one line, and how many of their members were seen before that */
 	groups: { name: string; size: number; known: number }[];
 }
+
+// Catch up with what was missed while the connection was gone
+socket.on("connect", () => {
+	if (room.channelId !== "")
+		tokenManager.syncTokens();
+});
 
 socket.on("initUpdate", async (channelId) => {
 	if (channelId === room.channelId) {

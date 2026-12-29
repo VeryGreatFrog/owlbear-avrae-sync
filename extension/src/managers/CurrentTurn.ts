@@ -94,17 +94,57 @@ const moveViewTo = async (tokens: Image[], sceneDpi: number) => {
 	});
 };
 
+/** Whether the view may be moved to a token. For players, this would show where hidden tokens and tokens in the fog are. */
+const canShowTokens = async () => {
+	if (await OBR.player.getRole() !== "GM")
+		return false;
+
+	if (!await OBR.scene.isReady()) {
+		await OBR.notification.show("Open a scene first.", "WARNING");
+		return false;
+	}
+	return true;
+};
+
+/** Highlight the tokens of these combatants and move the view there. Returns whether there are any. */
+const showTokens = async (shownNames: string[], allNames: string[]) => {
+	const tokens = (await OBR.scene.items.getItems<Image>(item => item.layer === "CHARACTER" && isImage(item)))
+		.filter(token => shownNames.includes(nameLinks.findCombatantName(token, allNames) ?? ""));
+	if (tokens.length === 0)
+		return false;
+
+	const sceneDpi = await OBR.scene.grid.getDpi();
+	await Promise.all([
+		highlightTokens(tokens, sceneDpi),
+		moveViewTo(tokens, sceneDpi)
+	]);
+	return true;
+};
+
+/** Highlight a combatant, or everyone in a group, and move the view there. Only for the GM who asked for it. */
+export const showCombatant = async (name: string) => {
+	try {
+		if (!await canShowTokens())
+			return;
+
+		const { combatants } = tokenManager;
+		const names = Object.keys(combatants);
+		const isGroup = combatants[name]?.groupSize !== undefined;
+		const shownNames = names.filter(other => other === name || (isGroup && combatants[other].group === name));
+		if (!await showTokens(shownNames, names))
+			await OBR.notification.show(`No token matches ${name}. You can link one under Name Links.`, "WARNING");
+	}
+	catch (error) {
+		console.error("Could not show the combatant", error);
+		await OBR.notification.show(`Could not show ${name}.`, "ERROR");
+	}
+};
+
 /** Highlight whose turn it is and move the view there, only for the GM who asked for it */
 export const showCurrentTurn = async () => {
 	try {
-		// This would show players where hidden tokens and tokens in the fog are
-		if (await OBR.player.getRole() !== "GM")
+		if (!await canShowTokens())
 			return;
-
-		if (!await OBR.scene.isReady()) {
-			await OBR.notification.show("Open a scene first.", "WARNING");
-			return;
-		}
 
 		const combatants = await tokenManager.fetchCombatants();
 		const names = Object.keys(combatants);
@@ -117,20 +157,11 @@ export const showCurrentTurn = async () => {
 			return;
 		}
 
-		const tokens = (await OBR.scene.items.getItems<Image>(item => item.layer === "CHARACTER" && isImage(item)))
-			.filter(token => currentNames.includes(nameLinks.findCombatantName(token, names) ?? ""));
-		if (tokens.length === 0) {
+		if (!await showTokens(currentNames, names)) {
 			// The group is enough when Avrae shows it as one line
 			const shownNames = currentNames.filter(name => !combatants[name].isHidden);
 			await OBR.notification.show(`It is ${shownNames.join(", ")}'s turn, but no matching token was found.`, "WARNING");
-			return;
 		}
-
-		const sceneDpi = await OBR.scene.grid.getDpi();
-		await Promise.all([
-			highlightTokens(tokens, sceneDpi),
-			moveViewTo(tokens, sceneDpi)
-		]);
 	}
 	catch (error) {
 		console.error("Could not show the current turn", error);

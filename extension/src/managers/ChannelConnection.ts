@@ -1,3 +1,4 @@
+import type { Metadata } from "@owlbear-rodeo/sdk";
 import OBR from "@owlbear-rodeo/sdk";
 
 import { reactive } from "vue";
@@ -22,9 +23,7 @@ export default reactive({
 			return;
 
 		this.channelId = id;
-		OBR.room.setMetadata({ [getPluginId("roomSettings")]: { channelId: id, guildId: this.guildId } }).then(() => {
-			OBR.broadcast.sendMessage(getPluginId("broadcastSettings"), id);
-		});
+		await OBR.room.setMetadata({ [getPluginId("roomSettings")]: { channelId: id, guildId: this.guildId } });
 	},
 	async setGuild(id: string, acceptEmpty = false) {
 		if (!acceptEmpty && id.length <= 16) {
@@ -32,27 +31,30 @@ export default reactive({
 			return;
 		}
 
+		// Confirming the same server again should not disconnect its channel
+		if (id === this.guildId)
+			return;
+
 		const player = OBR.player;
 		const isGM = await player.getRole() === "GM";
 
 		if (!isGM)
 			return;
-		
-		OBR.room.setMetadata({ [getPluginId("roomSettings")]: { guildId: id, channelId: "" } }).then(() => {
-			OBR.broadcast.sendMessage(getPluginId("broadcastGuild"), { guildId: id, channelId: ""});
-		});
-		// await this.setChannel("", true)
-		console.log("Set to ", await OBR.room.getMetadata())
+
 		this.guildId = id;
+		this.channelId = "";
+		await OBR.room.setMetadata({ [getPluginId("roomSettings")]: { guildId: id, channelId: "" } });
 	},
 
 	// Initialize effects for this ChannelConnection
 	async init() {
-		// Load the current metadata
-		const metadata = await OBR.room.getMetadata();
-		this.channelId = (metadata[getPluginId("roomSettings")] as any)?.channelId || "";
-		this.guildId = (metadata[getPluginId("roomSettings")] as any)?.guildId || "";
-		// register broadcast events
-		OBR.broadcast.onMessage(getPluginId("broadcastSettings"), (event: any) => { this.guildId = event.data.guildId; this.channelId = event.data.channelId });
+		const load = (metadata: Metadata) => {
+			const settings = metadata[getPluginId("roomSettings")] as any;
+			this.channelId = settings?.channelId || "";
+			this.guildId = settings?.guildId || "";
+		};
+		load(await OBR.room.getMetadata());
+		// Follow the changes of a GM in everyone's extension
+		OBR.room.onMetadataChange(load);
 	},
 });

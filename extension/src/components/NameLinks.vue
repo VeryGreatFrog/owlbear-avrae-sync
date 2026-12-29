@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import room from "../managers/ChannelConnection";
 import nameLinks, { normalizeName } from "../managers/NameLinks";
 import tokenManager from "../managers/TokenManager";
 import { useIsGM } from "../useIsGM";
@@ -23,7 +24,7 @@ const onSelect = (combatantName: string, event: Event) => {
 	<section v-if="isGM" class="links">
 		<h2>Name Links</h2>
 		<p v-if="combatantNames.length === 0" class="muted">
-			No combatants found in this channel.
+			{{ room.channelId === "" ? "Connect a channel to see its combatants." : "No combatants found in this channel." }}
 		</p>
 		<p v-else class="muted">Choose a token for combatants whose names differ.</p>
 		<div v-if="combatantNames.length > 0 || otherLinks.length > 0" class="columns">

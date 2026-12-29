@@ -80,6 +80,11 @@ button:hover, select:hover {
 	background-color: var(--panel-hover);
 }
 
+button:disabled {
+	opacity: .45;
+	pointer-events: none;
+}
+
 :focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: 1px;

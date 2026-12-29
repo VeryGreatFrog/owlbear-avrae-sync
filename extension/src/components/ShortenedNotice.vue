@@ -7,7 +7,7 @@ import tokenManager from "../managers/TokenManager";
 	<section v-if="tokenManager.isShortened" class="notice" role="status">
 		<h2><IconWarning /> Avrae shortened the initiative</h2>
 		<p v-if="tokenManager.shortened.notesHidden">
-			The message got too long, so AC, effects and notes are left out for everyone. Tokens keep their last known conditions, and new ones won't show up. Health and turns are still up to date.
+			The message got too long, so AC, effects and notes are left out for everyone. Tokens keep their last known AC and conditions, and new ones won't show up. Health and turns are still up to date.
 		</p>
 		<p v-for="group in tokenManager.shortened.groups" :key="group.name">
 			<strong>{{ group.name }}</strong> is shown as one line, because it has more than 7 combatants.

@@ -1,0 +1,146 @@
+<script setup lang="ts">
+import type { CombatantData } from "../socket";
+import { computed } from "vue";
+import { showCombatant } from "../managers/CurrentTurn";
+import tokenManager from "../managers/TokenManager";
+import { useIsGM } from "../useIsGM";
+
+const isGM = useIsGM();
+
+const getHealth = ({ hp, maxHp, thp, hpStatus, groupSize }: CombatantData) => {
+	if (groupSize !== undefined)
+		return `${groupSize} combatants`;
+	if (maxHp !== undefined)
+		return `${hp ?? 0}/${maxHp}${thp ? ` +${thp}` : ""} HP`;
+	return hpStatus === "None" ? "" : hpStatus;
+};
+
+// The notes can start with the AC, which is not an effect
+const getEffects = ({ conditions }: CombatantData) =>
+	conditions?.split(", ").filter(effect => effect !== "" && !/^ac -?\d+$/.test(effect)).join(", ");
+
+// The same lines as in Avrae's message, in the same order. The members of a group which it shows as one line are left out.
+const rows = computed(() => {
+	const combatants = Object.values(tokenManager.combatants).filter(({ isHidden }) => !isHidden);
+	return combatants.map((combatant, index) => ({
+		name: combatant.name,
+		initiative: combatant.initiative,
+		// Avrae shows the name of a group on a line of its own
+		groupHeader: combatant.group !== undefined && combatants[index - 1]?.group !== combatant.group ? combatant.group : undefined,
+		isMember: combatant.group !== undefined,
+		isCurrentTurn: Boolean(combatant.isCurrentTurn),
+		health: getHealth(combatant),
+		effects: getEffects(combatant)
+	}));
+});
+</script>
+
+<template>
+	<section v-if="tokenManager.combatStatus === 'active'" class="initiative">
+		<div class="title">
+			<h2>Initiative</h2>
+			<span class="muted">{{ tokenManager.round > 0 ? `Round ${tokenManager.round}` : "Not started yet" }}</span>
+		</div>
+		<p v-if="rows.length === 0" class="muted">
+			Nobody has joined the combat yet.
+		</p>
+		<ol v-else>
+			<template v-for="row in rows" :key="row.name">
+				<li v-if="row.groupHeader" class="group muted">
+					<span class="number">{{ row.initiative }}</span>
+					<span>{{ row.groupHeader }}</span>
+				</li>
+				<li :class="{ current: row.isCurrentTurn, member: row.isMember }" :aria-current="row.isCurrentTurn || undefined">
+					<component
+						:is="isGM ? 'button' : 'div'" :type="isGM ? 'button' : undefined" class="row"
+						:title="isGM ? `Show ${row.name} on the map` : undefined" @click="isGM && showCombatant(row.name)"
+					>
+						<span class="number">{{ row.isMember ? "" : row.initiative }}</span>
+						<span class="name">{{ row.name }}</span>
+						<span class="health">{{ row.health }}</span>
+						<span v-if="row.effects" class="effects muted">{{ row.effects }}</span>
+					</component>
+				</li>
+			</template>
+		</ol>
+	</section>
+</template>
+
+<style scoped>
+.initiative {
+	display: grid;
+	gap: .375rem;
+}
+
+.title {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+}
+
+ol {
+	margin: 0 -.5rem;
+	padding: 0;
+	list-style: none;
+}
+
+.row, .group {
+	display: grid;
+	grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+	gap: 0 .5rem;
+	align-items: baseline;
+	padding: .25rem .5rem;
+}
+
+.row {
+	width: 100%;
+	height: auto;
+	border: 0;
+	border-radius: var(--radius);
+	background-color: transparent;
+	font-size: .8125rem;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+button.row:hover {
+	background-color: var(--panel-hover);
+}
+
+.current .row {
+	background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.current button.row:hover {
+	background-color: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.current .name {
+	font-weight: 600;
+}
+
+.number {
+	color: var(--muted);
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+
+.member .name {
+	padding-left: .75rem;
+}
+
+.effects {
+	grid-column: 2 / -1;
+	font-size: .75rem;
+}
+
+.effects::first-letter {
+	text-transform: uppercase;
+}
+
+.member .effects {
+	padding-left: .75rem;
+}
+</style>

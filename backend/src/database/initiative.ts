@@ -9,11 +9,20 @@
 
 // The most characters Discord allows in a message
 const maxLength = 2000;
+/** Whether this is the message Avrae shows a combat in, and not something else it posted */
+export const isInitiative = (content: string) =>
+	content.startsWith("```Awaiting combatants...```") || /^```md\n.*: -?\d+ \(round -?\d+\)\n=+\n/.test(content);
+
+/** Avrae adds this line at "!init end", before it unpins the message */
+export const isEnded = (content: string) => content.trimEnd().endsWith("```-----COMBAT ENDED-----```");
+
 // From this length on, a few more combatants could make the shortened message too long as well
 const nearlyFullLength = 1900;
 
 export interface CombatantData {
 	name: string;
+	/** The members of a group have that of the group */
+	initiative?: number;
 	// generic or monsters
 	hpStatus?: string;
 
@@ -29,14 +38,14 @@ export interface CombatantData {
 
 	/** Part of a group which Avrae shows as one line, so everything but the turn is the last known state */
 	isHidden?: boolean;
+	/** The name of the group it is in */
+	group?: string;
 	/** Only set for a group which Avrae shows as one line: how many combatants are in it */
 	groupSize?: number;
 }
 
 /** What has to be remembered about a combatant, next to what the extension gets to see */
 interface TrackedCombatant extends CombatantData {
-	/** The name of the group it is in */
-	group?: string;
 	/** Everything Avrae shows after the health: the AC, effects and notes */
 	notes?: string;
 	/** The round in which the notes were last seen */
@@ -45,6 +54,8 @@ interface TrackedCombatant extends CombatantData {
 
 /** The initiative, completed with what earlier versions of the message said */
 export interface InitiativeState {
+	/** Zero until the first turn. Not set in states which were saved before this was tracked. */
+	round?: number;
 	combatants: TrackedCombatant[];
 	/** Whether the AC, effects and notes of everyone are left out */
 	notesHidden: boolean;
@@ -60,7 +71,7 @@ const parseCombatant = (combatant: string): TrackedCombatant => {
 	let ac;
 	let conditions;
 
-	const nameMatch = combatant.match(/^#*\s*(?:\d+:\s*)?([^\s<]+(?:\s[^\s<]+)*)/);
+	const nameMatch = combatant.match(/^#*\s*(?:-?\d+:\s*)?([^\s<]+(?:\s[^\s<]+)*)/);
 	let name = "";
 	if (nameMatch && nameMatch.length >= 2)
 		name = nameMatch[1].replace("- ", "");
@@ -96,20 +107,10 @@ const parseCombatant = (combatant: string): TrackedCombatant => {
 		ac = Number.parseInt(acMatch[1]);
 	}
 
-	let conditionMatch = null;
-	if (acMatch) {
-		conditionMatch = combatant.replace(`AC ${ac},`, "").match(/\((.*?)\)/);
-	}
-	else {
-		conditionMatch = combatant.match(/\((.*?)\)/);
-	}
-
-	if (conditionMatch) {
-		conditions = conditionMatch[1].toLowerCase();
-		if (conditions.includes("(hypnotic pattern")) {
-			conditions += "incapacitated";
-		}
-	}
+	// Effects can have brackets in their own name, so read up to the last one
+	const effects = combatant.match(/<[^<>]+>\s*\((.*)\)/)?.[1].replace(/^AC\s+\d+(?:,\s*|$)/, "");
+	if (effects)
+		conditions = effects.toLowerCase();
 
 	const notes = combatant.match(/<[^<>]+>\s*(\(.*)/)?.[1];
 	return {
@@ -128,10 +129,12 @@ const parseCombatant = (combatant: string): TrackedCombatant => {
 const parseList = (list: string): TrackedCombatant[] => {
 	const combatants: TrackedCombatant[] = [];
 
-	let group: { name: string; isCurrentTurn: boolean } | undefined;
+	let group: { name: string; initiative?: number; isCurrentTurn: boolean } | undefined;
 	for (const line of list.split("\n")) {
 		const text = line.trim();
 		const isCurrentTurn = text.startsWith("#");
+		const initiativeMatch = text.match(/^(?:# *)?(-?\d+):/)?.[1];
+		const initiative = initiativeMatch === undefined ? undefined : Number.parseInt(initiativeMatch);
 
 		// All real combatants include <4/10> or <Healthy> or <None>. Names of group do not have it. It is possible to name a group with a < in it but that aside for now.
 		if (!text.includes("<")) {
@@ -144,12 +147,13 @@ const parseList = (list: string): TrackedCombatant[] => {
 				group = undefined;
 				combatants.push({
 					name: collapsed[1],
+					initiative,
 					groupSize: Number.parseInt(collapsed[2]),
 					isCurrentTurn: isCurrentTurn || undefined
 				});
 			}
 			else {
-				group = { name: header, isCurrentTurn };
+				group = { name: header, initiative, isCurrentTurn };
 			}
 			continue;
 		}
@@ -159,6 +163,7 @@ const parseList = (list: string): TrackedCombatant[] => {
 			group = undefined;
 		combatants.push({
 			...parseCombatant(text),
+			initiative: initiative ?? group?.initiative,
 			group: group?.name,
 			isCurrentTurn: isCurrentTurn || group?.isCurrentTurn || undefined
 		});
@@ -254,15 +259,33 @@ export const readInitiative = (content: string, previous?: InitiativeState): Ini
 	});
 
 	return {
+		round,
 		combatants,
 		notesHidden,
 		nearlyFull: content.length >= nearlyFullLength && !listed.some(combatant => combatant.notes !== undefined)
 	};
 };
 
-/** The initiative as the extension gets it */
-export const toResponse = ({ combatants, notesHidden, nearlyFull }: InitiativeState) => ({
-	combatants: Object.fromEntries(combatants.map(({ group, notes, notesRound, ...combatant }) => [combatant.name, combatant])),
+/**
+ * Whether this looks like a player character. Avrae does not say who is one, so when in doubt the answer is no:
+ * - Avrae hides the exact health of creatures, unless the DM adds them with "-h True".
+ * - Groups are meant for creatures.
+ * - Creatures get a numbered name by default, like "GO1".
+ * A visible creature which the DM gave a name of its own can not be told apart. Its AC is also public in Discord.
+ */
+const isLikelyPlayer = ({ name, maxHp, group }: TrackedCombatant) =>
+	maxHp !== undefined && maxHp > 0 && group === undefined && !/\d$/.test(name);
+
+/** The initiative as the extension gets it. The AC is only included for player characters. */
+export const toResponse = ({ round, combatants, notesHidden, nearlyFull }: InitiativeState) => ({
+	round,
+	combatants: Object.fromEntries(combatants.map((tracked) => {
+		const { notes, notesRound, ac, ...combatant } = tracked;
+		const shown = isLikelyPlayer(tracked)
+			? { ...combatant, ac }
+			: combatant;
+		return [combatant.name, shown];
+	})),
 	shortened: {
 		notesHidden,
 		nearlyFull,

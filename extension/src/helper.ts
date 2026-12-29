@@ -1,5 +1,6 @@
 /** Get the reverse domain name id for this plugin at a given path */
 export function getPluginId(path: string) {
+	// Keeps the old name of the project, as the markers, settings and name links saved in rooms use it
 	return `verygreatfrog.owlbear.avrae-sync/${path}`;
 }
 
