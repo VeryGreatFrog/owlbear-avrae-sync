@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { CombatantData } from "../socket";
 import { computed } from "vue";
+import IconMissing from "~icons/lucide/map-pin-off";
 import { showCombatant } from "../managers/CurrentTurn";
+import { missingNames } from "../managers/MissingTokens";
 import tokenManager from "../managers/TokenManager";
 import { useIsGM } from "../useIsGM";
 
@@ -18,6 +20,10 @@ const getHealth = ({ hp, maxHp, thp, hpStatus, groupSize }: CombatantData) => {
 // The notes can start with the AC, which is not an effect
 const getEffects = ({ conditions }: CombatantData) =>
 	conditions?.split(", ").filter(effect => effect !== "" && !/^ac -?\d+$/.test(effect)).join(", ");
+
+const getTitle = (name: string) => missingNames.value.has(name)
+	? `No token in this scene matches ${name}. Check the names, or link one under Name Links.`
+	: `Show ${name} on the map`;
 
 // The same lines as in Avrae's message, in the same order. The members of a group which it shows as one line are left out.
 const rows = computed(() => {
@@ -53,10 +59,10 @@ const rows = computed(() => {
 				<li :class="{ current: row.isCurrentTurn, member: row.isMember }" :aria-current="row.isCurrentTurn || undefined">
 					<component
 						:is="isGM ? 'button' : 'div'" :type="isGM ? 'button' : undefined" class="row"
-						:title="isGM ? `Show ${row.name} on the map` : undefined" @click="isGM && showCombatant(row.name)"
+						:title="isGM ? getTitle(row.name) : undefined" @click="isGM && showCombatant(row.name)"
 					>
 						<span class="number">{{ row.isMember ? "" : row.initiative }}</span>
-						<span class="name">{{ row.name }}</span>
+						<span class="name">{{ row.name }} <IconMissing v-if="isGM && missingNames.has(row.name)" class="missing" role="img" aria-label="No matching token" /></span>
 						<span class="health">{{ row.health }}</span>
 						<span v-if="row.effects" class="effects muted">{{ row.effects }}</span>
 					</component>
@@ -129,6 +135,14 @@ button.row:hover {
 
 .member .name {
 	padding-left: .75rem;
+}
+
+.missing {
+	width: .8125rem;
+	height: .8125rem;
+	margin-left: .125rem;
+	color: var(--warning);
+	vertical-align: -.125rem;
 }
 
 .effects {

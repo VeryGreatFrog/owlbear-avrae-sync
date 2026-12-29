@@ -3,9 +3,10 @@ import type { MapDistances } from "./MapImage";
 import OBR, { isImage } from "@owlbear-rodeo/sdk";
 import { reactive, watch } from "vue";
 import { getPluginId, isPlainObject } from "../helper";
+import { socket } from "../socket";
 import room from "./ChannelConnection";
 import { measureDistances } from "./Distances";
-import { describePositions, drawMap, MapUnavailableError } from "./MapImage";
+import { describePositions, drawMap, MapUnavailableError, TokenNotVisibleError } from "./MapImage";
 import nameLinks from "./NameLinks";
 import tokenManager from "./TokenManager";
 
@@ -21,8 +22,10 @@ const quality = 0.85;
 interface SavedLink {
 	/** Allows this browser to post in the channel, so it is never saved in the room, where players could read it */
 	token: string;
-	/** Whether a picture is posted at every turn and after tokens move */
+	/** Whether the map is shared at all */
 	isOn: boolean;
+	/** Whether a picture is posted at every turn and after tokens move, instead of only when someone asks for it in Discord */
+	isAutomatic: boolean;
 	/** Whether to add a second picture of the tokens when they are small on the map */
 	hasCloseUp: boolean;
 	/** The turn of the last picture, so that reopening the room does not post it again */
@@ -31,13 +34,13 @@ interface SavedLink {
 	lastPositions: string;
 }
 
-/** Why a picture is posted. Only one for which nobody pressed a button is tried again when it came too soon. */
-type PostReason = "manual" | "turn" | "move";
+/** Why a picture is posted. Those after a turn or a move are tried again when they came too soon. */
+type PostReason = "manual" | "turn" | "move" | "request";
 
 const getStorageKey = (channelId: string) => getPluginId(`map/${channelId}`);
 
 const readLink = (channelId: string): SavedLink => {
-	const empty = { token: "", isOn: false, hasCloseUp: true, lastTurn: "", lastPositions: "" };
+	const empty = { token: "", isOn: false, isAutomatic: true, hasCloseUp: true, lastTurn: "", lastPositions: "" };
 	try {
 		const saved: unknown = JSON.parse(localStorage.getItem(getStorageKey(channelId)) ?? "null");
 		return isPlainObject(saved) ? { ...empty, ...saved } : empty;
@@ -51,11 +54,12 @@ const problems: Record<string, string> = {
 	noCombat: "There is no active combat in this channel.",
 	permissions: "The sync bot may not post pictures in this channel. Use /map link there to see what is missing.",
 	unlinked: "This channel is no longer linked. Get a new code to link it again.",
-	tooSoon: "A picture was just posted. Try again in a few seconds."
+	tooSoon: "A picture was just posted. Try again in a few seconds.",
+	expired: "Someone asked for the map in Discord, but drawing it took too long."
 };
 
-/** Everything in the scene which decides what players see */
-const readScene = async () => {
+/** Everything in the scene which decides what players see. With a character, the picture and the distances are about that one. */
+const readScene = async (character?: string) => {
 	if (!await OBR.scene.isReady())
 		throw new MapUnavailableError("Open a scene first.");
 	const { scene } = OBR;
@@ -72,10 +76,14 @@ const readScene = async () => {
 		scene.grid.getLineType()
 	]);
 	const combatantNames = Object.keys(tokenManager.combatants);
+	// The server can know a combatant a moment earlier
+	if (character !== undefined && !combatantNames.includes(character))
+		combatantNames.push(character);
 	const combatants = items.filter(isImage).filter(item => item.layer === "CHARACTER").flatMap((item) => {
 		const name = nameLinks.findCombatantName(item, combatantNames);
-		return name === undefined ? [] : [{ id: item.id, isCurrentTurn: Boolean(tokenManager.combatants[name].isCurrentTurn) }];
+		return name === undefined ? [] : [{ id: item.id, name, isCurrentTurn: Boolean(tokenManager.combatants[name]?.isCurrentTurn) }];
 	});
+	const centerIds = character === undefined ? undefined : new Set(combatants.filter(({ name }) => name === character).map(({ id }) => id));
 	const fogItems = items.filter(item => item.layer === "FOG");
 	const bounds = await Promise.all(fogItems.map(async ({ id }) => [id, await scene.items.getItemBounds([id])] as const));
 	return {
@@ -83,7 +91,8 @@ const readScene = async () => {
 		localItems,
 		metadata,
 		combatantIds: new Set(combatants.map(({ id }) => id)),
-		currentTurnIds: new Set(combatants.filter(({ isCurrentTurn }) => isCurrentTurn).map(({ id }) => id)),
+		centerIds,
+		currentTurnIds: centerIds ?? new Set(combatants.filter(({ isCurrentTurn }) => isCurrentTurn).map(({ id }) => id)),
 		measure: measureDistances,
 		fogBounds: new Map(bounds),
 		fog: { isFilled, color: fogColor },
@@ -100,6 +109,33 @@ const makePictures = async (hasCloseUp: boolean) => {
 	return { pictures: await Promise.all([whole, ...closeUp ? [closeUp] : []].map(toJpeg)), distances, positions };
 };
 
+/** Make the picture around one character, and send it for the person who asked. Returns what the server has to know. */
+const sendPersonal = async (channelId: string, token: string, requestId: string, character: string) => {
+	if (token === "" || await OBR.player.getRole() !== "GM")
+		return "failed";
+	try {
+		const { whole, distances } = await drawMap(await readScene(character));
+		const body = new FormData();
+		body.append("whole", await toJpeg(whole));
+		body.append("requestId", requestId);
+		if (distances !== undefined)
+			body.append("distances", JSON.stringify(distances));
+		if (channelId !== room.channelId)
+			return "failed";
+		const response = await fetch(`/api/map/picture/${channelId}`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body });
+		return response.ok ? "posted" : "failed";
+	}
+	catch (error) {
+		if (error instanceof TokenNotVisibleError)
+			return "notVisible";
+		if (error instanceof MapUnavailableError)
+			mapPicture.problem = error.message;
+		else
+			console.error("Could not make a personal map", error);
+		return "failed";
+	}
+};
+
 const describeError = (error: unknown) => {
 	if (error instanceof MapUnavailableError)
 		return error.message;
@@ -113,6 +149,8 @@ const getTurn = () => {
 	return tokenManager.combatStatus === "active" && names.length > 0 ? JSON.stringify([tokenManager.round, ...names]) : "";
 };
 
+// Several players can ask for their map at once, so draw them one after another
+let personalQueue: Promise<unknown> = Promise.resolve();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let moveTimer: ReturnType<typeof setTimeout> | undefined;
 // Where the visible tokens were at the last change in the scene, also those in the fog
@@ -121,6 +159,7 @@ let knownPositions = "";
 const mapPicture = reactive({
 	token: "",
 	isOn: false,
+	isAutomatic: true,
 	hasCloseUp: true,
 	lastTurn: "",
 	lastPositions: "",
@@ -132,13 +171,17 @@ const mapPicture = reactive({
 	previewUrls: [] as string[],
 	previewDistances: undefined as MapDistances | undefined,
 
+	get nextTry() {
+		return this.isAutomatic ? "The next turn tries again." : "Use /map show in Discord to try again.";
+	},
+
 	save() {
 		try {
 			const key = getStorageKey(room.channelId);
 			if (this.token === "")
 				localStorage.removeItem(key);
 			else
-				localStorage.setItem(key, JSON.stringify({ token: this.token, isOn: this.isOn, hasCloseUp: this.hasCloseUp, lastTurn: this.lastTurn, lastPositions: this.lastPositions } satisfies SavedLink));
+				localStorage.setItem(key, JSON.stringify({ token: this.token, isOn: this.isOn, isAutomatic: this.isAutomatic, hasCloseUp: this.hasCloseUp, lastTurn: this.lastTurn, lastPositions: this.lastPositions } satisfies SavedLink));
 		}
 		catch {
 			// Some browsers block this inside Owlbear. The link then works until the room is closed.
@@ -223,7 +266,31 @@ const mapPicture = reactive({
 		this.isOn = true;
 		this.closePreview();
 		this.save();
-		void this.post();
+		if (this.isAutomatic)
+			void this.post();
+	},
+	/** Choose between posting at every turn and move, and only when someone asks for it in Discord */
+	setAutomatic(isAutomatic: boolean) {
+		clearTimeout(timer);
+		clearTimeout(moveTimer);
+		this.isAutomatic = isAutomatic;
+		this.save();
+		if (this.isOn && isAutomatic && getTurn() !== "")
+			void this.post();
+	},
+	/** Tell the server what this tab can post, so that it knows when there is no tab which can */
+	async report() {
+		const { channelId } = room;
+		const { token } = this;
+		if (!socket.connected || await OBR.player.getRole() !== "GM")
+			return;
+		const mode = this.isOn ? this.isAutomatic ? "automatic" : "request" : "off";
+		socket.emit("mapSharing", { channelId, token, mode }, (answer: unknown) => {
+			if (answer !== "unlinked" || channelId !== room.channelId || token !== this.token)
+				return;
+			Object.assign(this, { token: "", isOn: false, problem: problems.unlinked });
+			this.save();
+		});
 	},
 	stop() {
 		clearTimeout(timer);
@@ -232,8 +299,8 @@ const mapPicture = reactive({
 		this.save();
 	},
 
-	/** Post the map as it is now. After a move, only when players can see that something moved. */
-	async post(reason: PostReason = "manual", retries = 0) {
+	/** Post the map as it is now. After a move, only when players can see that something moved. The ID is that of a request from Discord. */
+	async post(reason: PostReason = "manual", retries = 0, requestId = "") {
 		const { channelId } = room;
 		const { token } = this;
 		if (token === "" || await OBR.player.getRole() !== "GM")
@@ -251,8 +318,10 @@ const mapPicture = reactive({
 				body.append("closeUp", closeUp);
 			if (distances !== undefined)
 				body.append("distances", JSON.stringify(distances));
+			if (requestId !== "")
+				body.append("requestId", requestId);
 			// The channel or the permission of the GM can change while the images are loading
-			if (channelId !== room.channelId || token !== this.token || (reason !== "manual" && !this.isOn))
+			if (channelId !== room.channelId || token !== this.token || (reason !== "manual" && !this.isOn) || ((reason === "turn" || reason === "move") && !this.isAutomatic))
 				return;
 			const response = await fetch(`/api/map/picture/${channelId}`, {
 				method: "POST",
@@ -267,7 +336,7 @@ const mapPicture = reactive({
 				return;
 			}
 			const { error } = await response.json().catch(() => ({ error: "" }));
-			if (error === "tooSoon" && reason !== "manual" && retries < maxRetries) {
+			if (error === "tooSoon" && (reason === "turn" || reason === "move") && retries < maxRetries) {
 				clearTimeout(reason === "turn" ? timer : moveTimer);
 				const retry = setTimeout(() => void this.post(reason, retries + 1), retryDelayMs);
 				if (reason === "turn")
@@ -280,10 +349,10 @@ const mapPicture = reactive({
 				Object.assign(this, { token: "", isOn: false });
 				this.save();
 			}
-			this.problem = problems[error] ?? "The picture could not be posted in Discord. The next turn tries again.";
+			this.problem = problems[error] ?? `The picture could not be posted in Discord. ${this.nextTry}`;
 		}
 		catch (error) {
-			this.problem = error instanceof TypeError ? "Can't reach Initiative Leap. The next turn tries again." : describeError(error);
+			this.problem = error instanceof TypeError ? `Can't reach Initiative Leap. ${this.nextTry}` : describeError(error);
 		}
 		finally {
 			this.isBusy = false;
@@ -296,14 +365,14 @@ const mapPicture = reactive({
 		if (positions === knownPositions)
 			return;
 		knownPositions = positions;
-		if (this.isOn && getTurn() !== "")
+		if (this.isOn && this.isAutomatic && getTurn() !== "")
 			this.queueMove();
 	},
 	queueMove() {
 		clearTimeout(moveTimer);
 		moveTimer = setTimeout(() => {
 			// The combat can end while waiting
-			if (!this.isOn || getTurn() === "")
+			if (!this.isOn || !this.isAutomatic || getTurn() === "")
 				return;
 			if (this.isBusy)
 				this.queueMove();
@@ -315,8 +384,23 @@ const mapPicture = reactive({
 	init() {
 		OBR.scene.items.onChange(items => this.trackMoves(items));
 		watch(() => room.channelId, () => this.load(), { immediate: true });
+		watch(() => [room.channelId, this.token, this.isOn, this.isAutomatic], () => void this.report(), { immediate: true });
+		socket.on("connect", () => void this.report());
+		// Someone asked for the map in Discord. The server waits until this is answered.
+		socket.on("drawMap", async ({ channelId, requestId, character }: { channelId: string; requestId: string; character?: string }, answer: (outcome?: string) => void) => {
+			if (character !== undefined && channelId === room.channelId && this.isOn) {
+				const { token } = this;
+				const picture = personalQueue.then(async () => sendPersonal(channelId, token, requestId, character));
+				personalQueue = picture.catch(() => {});
+				answer(await picture.catch(() => "failed"));
+				return;
+			}
+			if (channelId === room.channelId && this.isOn)
+				await this.post("request", 0, requestId);
+			answer();
+		});
 		watch(getTurn, (turn) => {
-			if (!this.isOn || turn === "" || turn === this.lastTurn)
+			if (!this.isOn || !this.isAutomatic || turn === "" || turn === this.lastTurn)
 				return;
 			clearTimeout(timer);
 			// The picture of the turn shows these moves too

@@ -21,6 +21,8 @@ export interface MapScene {
 	combatantIds: Set<string>;
 	/** The tokens whose turn it is */
 	currentTurnIds: Set<string>;
+	/** The tokens of one character, for a picture of only the area around it */
+	centerIds?: Set<string>;
 	/** Get how far tokens are from another one, by item ID */
 	measure: (from: Image, others: Image[]) => Promise<Map<string, string>>;
 	grid: { dpi: number; type: GridType; color: GridColor; opacity: number; lineType: GridLineType };
@@ -28,6 +30,9 @@ export interface MapScene {
 
 /** Why there is no picture, in words for the GM */
 export class MapUnavailableError extends Error {}
+
+/** Players can not see the token to center on, or there is none. These have to look the same to them. */
+export class TokenNotVisibleError extends Error {}
 
 // The layers below the fog, from bottom to top. Everything above the fog is left out.
 const layers: Layer[] = ["MAP", "GRID", "DRAWING", "PROP", "MOUNT", "CHARACTER", "ATTACHMENT", "NOTE", "TEXT"];
@@ -44,6 +49,8 @@ const closeUpMarginCells = 1.5;
 const closeUpMinCells = 8;
 // A close-up which shows more of the map than this is not worth a second picture
 const closeUpMaxPart = 0.65;
+// How much a personal picture shows on each side of the token
+const personalMarginCells = 8;
 const loadTimeoutMs = 15_000;
 const background = "#1b1b1f";
 
@@ -432,7 +439,16 @@ const getCloseUp = (tokens: Box[], whole: Box, dpi: number): Box | undefined => 
 		: undefined;
 };
 
+/** The area around one token, with the token in the middle unless it is near an edge of the map */
+const getSurroundings = ({ minX, minY, maxX, maxY }: Box, whole: Box, dpi: number): Box => {
+	const size = Math.max(maxX - minX, maxY - minY) + dpi * personalMarginCells * 2;
+	const [left, right] = widen(minX, maxX, size, whole.minX, whole.maxX);
+	const [top, bottom] = widen(minY, maxY, size, whole.minY, whole.maxY);
+	return { minX: left, minY: top, maxX: right, maxY: bottom };
+};
+
 export interface MapPictures {
+	/** The whole map, or the area around one character when the scene has one to center on */
 	whole: HTMLCanvasElement;
 	/** Only when the tokens are hard to see in the whole map, and are close enough together */
 	closeUp?: HTMLCanvasElement;
@@ -529,6 +545,16 @@ export const drawMap = async (scene: MapScene, withCloseUp = false): Promise<Map
 		context.drawImage(fogCanvas, 0, 0);
 		return canvas;
 	};
+
+	const { centerIds } = scene;
+	if (centerIds) {
+		// Only look at tokens which are not in the fog, as the picture would tell where the others are
+		const center = characters.find(item => centerIds.has(item.id));
+		if (!center)
+			throw new TokenNotVisibleError("Players can't see this token.");
+		const area = getFrame(getSurroundings(getBox(getImageCorners(center, grid.dpi)), view, grid.dpi), grid.dpi);
+		return { whole: drawFrame(area, drawFog(area.width, area.height, area.transform, scene, parts)), distances, positions };
+	}
 
 	const whole = drawFrame(wholeFrame, wholeFog);
 	if (!withCloseUp)

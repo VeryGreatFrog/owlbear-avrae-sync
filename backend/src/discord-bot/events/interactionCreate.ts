@@ -1,10 +1,15 @@
-import type { ChatInputCommandInteraction } from "discord.js";
+import type { Interaction } from "discord.js";
 import type { ClientWithCommands } from "../client.js";
 import { Events } from "discord.js";
 
 export default {
 	name: Events.InteractionCreate,
-	async execute(interaction: ChatInputCommandInteraction) {
+	async execute(interaction: Interaction) {
+		if (interaction.isAutocomplete()) {
+			const command = (interaction.client as ClientWithCommands).commands.get(interaction.commandName);
+			await command?.autocomplete?.(interaction)?.catch((error: unknown) => console.error("Could not make suggestions: ", error));
+			return;
+		}
 		if (!interaction.isChatInputCommand())
 			return;
 

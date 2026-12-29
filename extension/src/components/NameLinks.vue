@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import room from "../managers/ChannelConnection";
+import { matchedNames, missingNames } from "../managers/MissingTokens";
 import nameLinks, { normalizeName } from "../managers/NameLinks";
 import tokenManager from "../managers/TokenManager";
 import { useIsGM } from "../useIsGM";
@@ -13,7 +14,7 @@ const tokenNames = computed(() => [...new Set(tokenManager.tokenNames.values())]
 const otherLinks = computed(() => Object.entries(nameLinks.links).filter(([name]) => !combatantNames.value.includes(name)));
 
 const isInScene = (name: string) => tokenNames.value.some(tokenName => normalizeName(tokenName) === normalizeName(name));
-const automaticLabel = (name: string) => tokenManager.tokenLabels.has(normalizeName(name)) ? "Same name" : "No matching token";
+const automaticLabel = (name: string) => matchedNames.value.has(name) ? "Same name" : "No matching token";
 
 const onSelect = (combatantName: string, event: Event) => {
 	void nameLinks.setLink(combatantName, (event.target as HTMLSelectElement).value);
@@ -34,7 +35,7 @@ const onSelect = (combatantName: string, event: Event) => {
 		<template v-if="combatantNames.length > 0">
 			<label v-for="name in combatantNames" :key="name">
 				<span>{{ name }} <span v-if="tokenManager.combatants[name].groupSize" class="muted">(group)</span></span>
-				<select :value="nameLinks.links[name] ?? ''" @change="onSelect(name, $event)">
+				<select :value="nameLinks.links[name] ?? ''" :class="{ missing: missingNames.has(name) }" @change="onSelect(name, $event)">
 					<option value="">
 						{{ automaticLabel(name) }}
 					</option>
@@ -88,5 +89,14 @@ label, .saved, .columns {
 
 span {
 	overflow-wrap: anywhere;
+}
+
+.missing {
+	color: var(--warning);
+}
+
+/* The other choices in the list are fine */
+.missing option {
+	color: var(--text);
 }
 </style>

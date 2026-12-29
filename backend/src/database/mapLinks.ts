@@ -1,3 +1,4 @@
+import type { MapMode } from "../app/mapTabs.js";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { collections } from "./database.js";
 
@@ -9,12 +10,19 @@ export interface MapLink {
 	/** Only the hash is saved, so that the database does not give access to the channels */
 	tokenHash: string;
 	createdAt: number;
+	/** What the GM chose in that browser. Not set until it was open once. */
+	mode?: MapMode;
 }
 
-/** The picture which is shown in a channel now */
+/** What the bot shows in a channel now */
 export interface MapPicture {
 	channelId: string;
-	messageId: string;
+	/** The message with the picture */
+	messageId?: string;
+	/** The message which says why there is no new picture. It is removed at the next picture. */
+	noticeId?: string;
+	/** The combat in which was said that no tab is open, by the ID of its initiative message */
+	noticeCombatId?: string;
 }
 
 // Without characters which look alike
@@ -55,6 +63,14 @@ export const redeemCode = async (input: string, channelId: string): Promise<{ to
 
 export const isLinked = async (channelId: string, token: string) =>
 	token !== "" && Boolean(await collections.mapLinks?.findOne({ channelId, tokenHash: hash(token) }));
+
+export const setMode = async (channelId: string, token: string, mode: MapMode) => {
+	await collections.mapLinks?.updateOne({ channelId, tokenHash: hash(token) }, { $set: { mode } });
+};
+
+/** What was chosen in every browser which is linked to a channel */
+export const getModes = async (channelId: string) =>
+	(await collections.mapLinks?.find({ channelId }).toArray() ?? []).map(({ mode }) => mode);
 
 export const removeLink = async (channelId: string, token: string) => {
 	await collections.mapLinks?.deleteOne({ channelId, tokenHash: hash(token) });

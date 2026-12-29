@@ -23,12 +23,17 @@ export default reactive({
 
 	/** Find which combatant a token belongs to. A manual link takes priority over a matching name. */
 	findCombatantName(item: Image, combatantNames: string[]): string | undefined {
-		const tokenName = normalizeName(getTokenName(item));
-		const linked = combatantNames.find(name => this.links[name] !== undefined && normalizeName(this.links[name]) === tokenName);
+		return this.findMatch(getTokenName(item), item.text.plainText, combatantNames);
+	},
+
+	/** The same, for a token of which only the name and label are known */
+	findMatch(tokenName: string, tokenLabel: string, combatantNames: string[]): string | undefined {
+		const linkName = normalizeName(tokenName);
+		const linked = combatantNames.find(name => this.links[name] !== undefined && normalizeName(this.links[name]) === linkName);
 		if (linked !== undefined)
 			return linked;
 
-		const label = normalizeName(item.text.plainText);
+		const label = normalizeName(tokenLabel);
 		return combatantNames.find(name => this.links[name] === undefined && normalizeName(name) === label);
 	},
 

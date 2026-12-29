@@ -17,9 +17,6 @@ const redrawDelayMs = 1000;
 const changedTokenIds = new Set<string>();
 let changedTokensTimer: ReturnType<typeof setTimeout> | undefined;
 
-// The label of every character token as last seen, by item ID
-let knownLabels = new Map<string, string>();
-
 // The size of every character token as last seen, by item ID
 let knownSizes = new Map<string, string>();
 
@@ -65,8 +62,10 @@ const tokenManager = reactive({
 	shortened: nothingShortened,
 	// The name of every character token in the scene, by item ID
 	tokenNames: new Map<string, string>(),
-	// The normalized labels in the scene, which combatants are automatically matched to
-	tokenLabels: new Set<string>(),
+	// The label of every character token, which combatants are automatically matched to, by item ID
+	tokenLabels: new Map<string, string>(),
+	// Whether the tokens of an open scene are known
+	isSceneLoaded: false,
 
 	get isShortened(): boolean {
 		return this.shortened.notesHidden || this.shortened.nearlyFull || this.shortened.groups.length > 0;
@@ -354,32 +353,36 @@ const tokenManager = reactive({
 			});
 		}, redrawDelayMs);
 	},
-	/** Remember the names and sizes of all tokens, and redraw the ones which were renamed or resized */
+	/** Remember the names and sizes of all tokens, and redraw the ones which were added, renamed or resized */
 	trackTokens(items: Item[]) {
 		const tokens = items.filter(isCharacterToken);
 		// Compare the label too: a token without one goes by its item name, but is not matched automatically
 		const names = new Map(tokens.map(item => [item.id, getTokenName(item)]));
 		const labels = new Map(tokens.map(item => [item.id, item.text.plainText]));
 		const sizes = new Map(tokens.map(item => [item.id, getSizeKey(item)]));
+		// A scene which just opened is drawn as a whole, so its tokens do not count as added
 		const changed = tokens.filter(({ id }) =>
-			knownLabels.has(id) && (
-				knownLabels.get(id) !== labels.get(id)
+			this.tokenLabels.has(id)
+				? this.tokenLabels.get(id) !== labels.get(id)
 				|| this.tokenNames.get(id) !== names.get(id)
 				|| knownSizes.get(id) !== sizes.get(id)
-			)
+				: this.isSceneLoaded
 		);
 
-		knownLabels = labels;
 		knownSizes = sizes;
 		this.tokenNames = names;
-		this.tokenLabels = new Set([...labels.values()].map(normalizeName));
+		this.tokenLabels = labels;
 		this.redrawTokens(changed.map(item => item.id));
 	},
 	async init() {
 		await nameLinks.init();
 
 		OBR.scene.items.onChange(items => this.trackTokens(items));
-		const loadScene = async (isReady: boolean) => this.trackTokens(isReady ? await OBR.scene.items.getItems() : []);
+		const loadScene = async (isReady: boolean) => {
+			this.isSceneLoaded = false;
+			this.trackTokens(isReady ? await OBR.scene.items.getItems() : []);
+			this.isSceneLoaded = isReady;
+		};
 		OBR.scene.onReadyChange((isReady) => {
 			void loadScene(isReady);
 			if (isReady)

@@ -1,12 +1,13 @@
 import type { Collection, Db } from "mongodb";
 
 import type { initData } from "./api.js";
+import type { MapCharacter } from "./mapCharacters.js";
 import type { MapLink, MapPicture } from "./mapLinks.js";
 import { MongoClient, ServerApiVersion } from "mongodb";
 import { isMessagePinned } from "../discord-bot/events/ready.js";
 // Connect to database
 
-export const collections: { activeInits?: Collection<initData>; mapLinks?: Collection<MapLink>; mapPictures?: Collection<MapPicture> } = {};
+export const collections: { activeInits?: Collection<initData>; mapLinks?: Collection<MapLink>; mapPictures?: Collection<MapPicture>; mapCharacters?: Collection<MapCharacter> } = {};
 
 let database = null as Db | null;
 
@@ -40,6 +41,7 @@ export async function startDatabase() {
 		collections.activeInits = database.collection("activeInits", { ignoreUndefined: true });
 		collections.mapLinks = database.collection("mapLinks");
 		collections.mapPictures = database.collection("mapPictures");
+		collections.mapCharacters = database.collection("mapCharacters");
 
 		console.log(`MongoDB: Established connection ${database.databaseName} with ${(await database.collections()).length} collections.`);
 	}

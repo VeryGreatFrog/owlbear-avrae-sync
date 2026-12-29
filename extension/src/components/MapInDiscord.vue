@@ -29,7 +29,7 @@ watch(() => room.channelId, () => {
 		<h2>Map in Discord</h2>
 		<template v-if="mapPicture.token === ''">
 			<p class="muted">
-				Post a picture of the map in the channel at every turn, for players without Owlbear. Type <code>/map link</code> there to get a code.
+				Show a picture of the map in the channel, for players without Owlbear. Type <code>/map link</code> there to get a code.
 				<a href="/help.html#map" target="_blank">How it works</a>
 			</p>
 			<form class="row" @submit.prevent="link">
@@ -44,11 +44,14 @@ watch(() => room.channelId, () => {
 		</template>
 		<template v-else>
 			<p class="muted">
-				<template v-if="mapPicture.isOn">
+				<template v-if="mapPicture.isOn && !mapPicture.isAutomatic">
+					Anyone in the channel can type <code>/map show</code> to get the current map, or <code>/map me</code> for the map around their own character. Keep this room open for that.
+				</template>
+				<template v-else-if="mapPicture.isOn">
 					A new picture is posted at every turn and a few seconds after tokens move, as long as you have this room open.
 				</template>
 				<template v-else>
-					Not posting. Preview the picture first and check that it shows no more than your players see.
+					Not sharing. Preview the picture first and check that it shows no more than your players see.
 				</template>
 				<template v-if="mapPicture.lastPostedMs">
 					Last posted: {{ new Date(mapPicture.lastPostedMs).toLocaleTimeString() }}
@@ -68,6 +71,17 @@ watch(() => room.channelId, () => {
 					</li>
 				</ul>
 			</div>
+			<fieldset>
+				<legend>Post the map</legend>
+				<label class="option">
+					<input type="radio" name="map-mode" :checked="mapPicture.isAutomatic" @change="mapPicture.setAutomatic(true)">
+					Automatically, at every turn and move
+				</label>
+				<label class="option">
+					<input type="radio" name="map-mode" :checked="!mapPicture.isAutomatic" @change="mapPicture.setAutomatic(false)">
+					<span>Only when someone types <code>/map show</code></span>
+				</label>
+			</fieldset>
 			<label class="option">
 				<input type="checkbox" :checked="mapPicture.hasCloseUp" :disabled="mapPicture.isBusy" @change="mapPicture.setCloseUp(($event.target as HTMLInputElement).checked)">
 				Add a close-up when tokens are small on the map
@@ -83,7 +97,7 @@ watch(() => room.channelId, () => {
 					<IconStop /> Stop
 				</button>
 				<button v-else type="button" :disabled="mapPicture.isBusy || mapPicture.previewUrls.length === 0" @click="mapPicture.start()">
-					<IconStart /> Start posting
+					<IconStart /> Start
 				</button>
 			</div>
 			<button type="button" class="quiet" @click="mapPicture.unlink()">
@@ -107,6 +121,22 @@ watch(() => room.channelId, () => {
 	> * {
 		flex: 1 1 auto;
 	}
+}
+
+fieldset {
+	display: grid;
+	gap: .375rem;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+legend {
+	margin-bottom: .375rem;
+	padding: 0;
+	font-size: .8125rem;
+	font-weight: 600;
 }
 
 .option {
