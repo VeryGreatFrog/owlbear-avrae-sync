@@ -1,9 +1,9 @@
 {
-	"name": "Avrae Owlbear Sync",
+	"name": "Initiative Leap",
 	"version": "1.0.0",
 	"manifest_version": 1,
 	"action": {
-		"title": "Avrae Owlbear Sync",
+		"title": "Initiative Leap",
 		"icon": "/icon.svg",
 		"popover": "/index.html",
 		"height": 600,

@@ -27,8 +27,11 @@ const rest = new REST().setToken(process.env.DISCORD_BOT_TOKEN || "");
 (async () => {
     try {
         console.log(`Started refreshing ${commands.length} application (/) commands.`);
-        // The put method is used to fully refresh all commands in the guild with the current set
-        const data = await rest.put(Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID || "", process.env.DISCORD_GUILD_ID || ""), { body: commands });
+        // With a server ID, the commands only work there, which is meant for testing. Without one, they work in every server.
+        const clientId = process.env.DISCORD_CLIENT_ID || "";
+        const guildId = process.env.DISCORD_GUILD_ID;
+        // The put method is used to fully refresh all commands with the current set
+        const data = await rest.put(guildId ? Routes.applicationGuildCommands(clientId, guildId) : Routes.applicationCommands(clientId), { body: commands });
         console.log(`Successfully reloaded ${data.length} application (/) commands.`);
     }
     catch (error) {

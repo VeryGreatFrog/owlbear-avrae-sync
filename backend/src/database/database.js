@@ -29,6 +29,8 @@ export async function startDatabase() {
         // Get collections
         // Leave out undefined values, as they would come back as null
         collections.activeInits = database.collection("activeInits", { ignoreUndefined: true });
+        collections.mapLinks = database.collection("mapLinks");
+        collections.mapPictures = database.collection("mapPictures");
         console.log(`MongoDB: Established connection ${database.databaseName} with ${(await database.collections()).length} collections.`);
     }
     catch (err) {
@@ -64,7 +66,7 @@ export async function loadMessageCache() {
         // await collections.activeInits.deleteMany({ _id: { $in: toUnwatch } });
     }
     //  now load the final result and set our cache to it
-    const result = await collections.activeInits.find({}, { projection: { _id: 0, messageId: 1 } }).toArray();
+    const result = await collections.activeInits.find({ endedAt: { $exists: false } }, { projection: { _id: 0, messageId: 1 } }).toArray();
     const array = result.map(doc => doc.messageId);
     for (const m of array) {
         trackedMessageCache.add(m);

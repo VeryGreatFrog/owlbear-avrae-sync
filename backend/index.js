@@ -4,6 +4,7 @@ import path from "node:path";
 import dotenv from "dotenv";
 import express from "express";
 import { app } from "./src/app/app.js";
+import { initMapPictures } from "./src/app/mapPictures.js";
 import { initSocket } from "./src/app/socket.js";
 import { loadMessageCache, startDatabase } from "./src/database/database.js";
 // this must come first
@@ -18,6 +19,7 @@ dotenv.config();
 await startDatabase();
 // Server extension frontend
 app.set("trust proxy", "loopback");
+initMapPictures(client);
 app.use("/", express.static(path.resolve(process.env.frontendPath ?? "../extension")));
 app.get("/{*splat}", (req, res) => {
     res.send(fs.readFileSync(path.resolve(process.env.frontendPath ?? "../extension", "index.html"), { encoding: "utf-8" }));
