@@ -2,19 +2,78 @@ import type { BoundingBox, Image, Item, Shape } from "@owlbear-rodeo/sdk";
 import type { CombatantData } from "../socket";
 import OBR, { isImage } from "@owlbear-rodeo/sdk";
 
-import { reactive } from "vue";
+import { reactive, watch } from "vue";
 import { getPluginId, isPlainObject } from "../helper";
 import room from "./ChannelConnection";
+import nameLinks, { getTokenName, normalizeName } from "./NameLinks";
 import { buildConditionTokens, buildCurrentTurnToken, buildHealthStatusToken, buildHealthToken } from "./TokenCreators";
 
-export default reactive({
-	combatantCache: {} as Record<string, CombatantData>,
+const isCharacterToken = (item: Item): item is Image => item.layer === "CHARACTER" && isImage(item);
 
-	async updateCombatants() {
-		room.lastUpdateMs = Date.now();
+// How long to wait after a change, so that typing a name or dragging a corner does not cause an update per step
+const redrawDelayMs = 1000;
+
+// Tokens which were renamed, resized or (un)linked, and still have to be redrawn
+const changedTokenIds = new Set<string>();
+let changedTokensTimer: ReturnType<typeof setTimeout> | undefined;
+
+// The label of every character token as last seen, by item ID
+let knownLabels = new Map<string, string>();
+
+// The size of every character token as last seen, by item ID
+let knownSizes = new Map<string, string>();
+
+// Everything which determines how large a token is on the map
+const getSizeKey = ({ scale, image, grid }: Image) => [scale.x, scale.y, image.width, image.height, grid.dpi].join();
+
+// Tokens which missed an update because someone had them selected
+const skippedTokenIds = new Set<string>();
+
+/** The tokens which are selected by anyone in the room */
+const getSelectedIds = async () => {
+	const [selection, players] = await Promise.all([OBR.player.getSelection(), OBR.party.getPlayers()]);
+	return new Set([...selection ?? [], ...players.flatMap(player => player.selection ?? [])]);
+};
+
+/** Whether anything which is drawn on the token is different */
+const hasChanged = (combatant: CombatantData, cached?: CombatantData) =>
+	(["hp", "maxHp", "thp", "hpStatus", "conditions", "isCurrentTurn"] as const).some(key => combatant[key] !== cached?.[key]);
+
+// Updates run one at a time, as overlapping ones would both add the same attachments
+let updateQueue: Promise<void> = Promise.resolve();
+
+const tokenManager = reactive({
+	combatantCache: {} as Record<string, CombatantData>,
+	// The combatants in the last fetched initiative
+	combatants: {} as Record<string, CombatantData>,
+	// The name of every character token in the scene, by item ID
+	tokenNames: new Map<string, string>(),
+	// The normalized labels in the scene, which combatants are automatically matched to
+	tokenLabels: new Set<string>(),
+
+	async fetchCombatants() {
+		const channelId = room.channelId;
+		let combatants: Record<string, CombatantData> = {};
+		if (channelId !== "") {
+			const response = await fetch(`/api/getInit/${channelId}`);
+			const data = await response.json();
+			// Without an active initiative the API returns { error: "message" }
+			if (typeof data.error !== "string")
+				combatants = data;
+		}
+		if (channelId === room.channelId)
+			this.combatants = combatants;
+		return combatants;
+	},
+
+	/** Draw the initiative on the tokens. With `onlyIds`, just those tokens are redrawn from scratch. */
+	async updateCombatants(onlyIds?: Set<string>) {
 		console.log(await OBR.party.getPlayers());
-		const response = await fetch(`/api/getInit/${room.channelId}`);
-		const combatants: Record<string, CombatantData> = await response.json();
+		const combatants = await this.fetchCombatants();
+		const combatantNames = Object.keys(combatants);
+		// Keep the last state on renamed tokens when there is no combat, like on all other tokens
+		if (onlyIds && combatantNames.length === 0)
+			return;
 
 		const sceneDpi = await OBR.scene.grid.getDpi();
 		const currentAttachments = await OBR.scene.items.getItems<Shape>((item) => {
@@ -22,41 +81,43 @@ export default reactive({
 			return Boolean(isPlainObject(metadata));
 		});
 
-		const items = await OBR.scene.items.getItems(
-			(item): item is Image => item.layer === "CHARACTER" && isImage(item)
-		);
+		const items = (await OBR.scene.items.getItems(isCharacterToken)).filter(item => !onlyIds || onlyIds.has(item.id));
 
 		const toAdd: Item[] = [];
 		const toDelete: string[] = [];
+		// Redrawn tokens may show another combatant, so nothing on them can be reused
+		const cache = onlyIds ? {} : this.combatantCache;
+		if (onlyIds)
+			toDelete.push(...currentAttachments.filter(a => onlyIds.has(a.attachedTo ?? "")).map(a => a.id));
 
-		const updateHealth = async (item: Image, boundingBox: BoundingBox, combatant: CombatantData, dpiScale: number) => {
+		const updateHealth = async (item: Image, boundingBox: BoundingBox, combatant: CombatantData) => {
 			const currentHealth = currentAttachments.filter((a) => {
 				const metadata = a.metadata[getPluginId("metadata")];
 				return Boolean(isPlainObject(metadata) && metadata.isHealth && a.attachedTo === item.id);
 			});
 
 			if (combatant.hp !== undefined || combatant.maxHp !== undefined || combatant.thp !== undefined) {
-				toAdd.push(...await buildHealthToken(item, boundingBox, [combatant.hp || 0, combatant.maxHp || 0, combatant.thp || 0], dpiScale));
+				toAdd.push(...buildHealthToken(item, boundingBox, [combatant.hp || 0, combatant.maxHp || 0, combatant.thp || 0], sceneDpi));
 				toDelete.push(...currentHealth.map(a => a.id));
 			}
 
-			if (this.combatantCache[combatant.name]?.hp && !combatant.hp || this.combatantCache[combatant.name]?.maxHp && !combatant.maxHp || this.combatantCache[combatant.name]?.thp && !combatant.thp) {
+			if (cache[combatant.name]?.hp && !combatant.hp || cache[combatant.name]?.maxHp && !combatant.maxHp || cache[combatant.name]?.thp && !combatant.thp) {
 				toDelete.push(...currentHealth.map(a => a.id));
 			}
 		};
 
-		const updateHealthStatus = async (item: Image, boundingBox: BoundingBox, combatant: CombatantData, dpiScale: number) => {
+		const updateHealthStatus = async (item: Image, boundingBox: BoundingBox, combatant: CombatantData) => {
 			const currentHealthStatuses = currentAttachments.filter((a) => {
 				const metadata = a.metadata[getPluginId("metadata")];
 				return Boolean(isPlainObject(metadata) && metadata.isHealthStatus && a.attachedTo === item.id);
 			});
 
 			if (combatant.hpStatus !== undefined) {
-				toAdd.push(...await buildHealthStatusToken(item, boundingBox, combatant.hpStatus, dpiScale));
+				toAdd.push(...buildHealthStatusToken(item, boundingBox, combatant.hpStatus, sceneDpi));
 				toDelete.push(...currentHealthStatuses.map(a => a.id));
 			}
 
-			if (this.combatantCache[combatant.name]?.hpStatus && !combatant.hpStatus) {
+			if (cache[combatant.name]?.hpStatus && !combatant.hpStatus) {
 				toDelete.push(...currentHealthStatuses.map(a => a.id));
 			}
 		};
@@ -72,7 +133,7 @@ export default reactive({
 				toDelete.push(...currentConditions.map(a => a.id));
 			}
 
-			if (this.combatantCache[combatant.name]?.conditions && !combatant.conditions) {
+			if (cache[combatant.name]?.conditions && !combatant.conditions) {
 				toDelete.push(...currentConditions.map(a => a.id));
 			}
 		};
@@ -94,50 +155,141 @@ export default reactive({
 			}
 		};
 
-		const selectedIds = [...await OBR.player.getSelection() || [], ...(await OBR.party.getPlayers()).map(p => p.selection).flat()];
-		for (const combatantName in combatants) {
+		// A token is still selected while it is being renamed, so only skip selected tokens in regular updates
+		const selectedIds = onlyIds ? new Set<string>() : await getSelectedIds();
+		for (const item of items) {
+			const combatantName = nameLinks.findCombatantName(item, combatantNames);
+			if (combatantName === undefined)
+				continue;
+
 			const combatant = combatants[combatantName];
-			for (const item of items) {
-				if (selectedIds.includes(item.id))
-					continue;
-
-				if (item.text.plainText.toLowerCase().replaceAll(" ", "") === combatantName.toLowerCase().replaceAll(" ", "")) {
-					const dpiScale = sceneDpi / (item.grid.dpi);
-					const boundingBox = await OBR.scene.items.getItemBounds([item.id]);
-
-					if (combatant.hp !== this.combatantCache[combatantName]?.hp || combatant.maxHp !== this.combatantCache[combatantName]?.maxHp || combatant.thp !== this.combatantCache[combatantName]?.thp)
-						await updateHealth(item, boundingBox, combatant, dpiScale);
-					if (combatant.hpStatus !== this.combatantCache[combatantName]?.hpStatus)
-						await updateHealthStatus(item, boundingBox, combatant, dpiScale);
-					if (combatant.conditions !== this.combatantCache[combatantName]?.conditions)
-						await updateConditions(item, boundingBox, combatant);
-					if (combatant.isCurrentTurn !== this.combatantCache[combatantName]?.isCurrentTurn)
-						await updateCurrentTurn(item, boundingBox, combatant);
-					if (combatant.isCurrentTurn) {
-						validTurnCombatants.push(item.id);
-					}
-				}
+			if (combatant.isCurrentTurn) {
+				validTurnCombatants.push(item.id);
 			}
+			const cached = cache[combatantName];
+			if (selectedIds.has(item.id)) {
+				if (hasChanged(combatant, cached))
+					skippedTokenIds.add(item.id);
+				continue;
+			}
+			if (onlyIds)
+				skippedTokenIds.delete(item.id);
+
+			const boundingBox = await OBR.scene.items.getItemBounds([item.id]);
+
+			if (combatant.hp !== cached?.hp || combatant.maxHp !== cached?.maxHp || combatant.thp !== cached?.thp)
+				await updateHealth(item, boundingBox, combatant);
+			if (combatant.hpStatus !== cached?.hpStatus)
+				await updateHealthStatus(item, boundingBox, combatant);
+			if (combatant.conditions !== cached?.conditions)
+				await updateConditions(item, boundingBox, combatant);
+			if (combatant.isCurrentTurn !== cached?.isCurrentTurn)
+				await updateCurrentTurn(item, boundingBox, combatant);
 		}
 
-		toDelete.push(...currentAttachments.filter((a) => {
-			const metadata = a.metadata[getPluginId("metadata")];
-			return Boolean(isPlainObject(metadata) && metadata.isCurrentTurn && !validTurnCombatants.includes(a.attachedTo || ""));
-		}).map(x => x.id));
+		if (!onlyIds) {
+			toDelete.push(...currentAttachments.filter((a) => {
+				const metadata = a.metadata[getPluginId("metadata")];
+				return Boolean(isPlainObject(metadata) && metadata.isCurrentTurn && !validTurnCombatants.includes(a.attachedTo || ""));
+			}).map(x => x.id));
+		}
 
 		if (toAdd.length > 0) {
 			await OBR.scene.items.addItems(toAdd);
 		}
 
 		if (toDelete.length > 0) {
-			await OBR.scene.items.deleteItems(toDelete);
+			await OBR.scene.items.deleteItems([...new Set(toDelete)]);
 		}
 
-		this.combatantCache = combatants;
+		if (!onlyIds) {
+			this.combatantCache = combatants;
+			// A token may have been deselected during this update
+			await this.redrawDeselected();
+		}
+	},
+	/** Redraw the tokens which missed an update while they were selected, and no longer are */
+	async redrawDeselected() {
+		if (skippedTokenIds.size === 0)
+			return;
+
+		const selectedIds = await getSelectedIds();
+		const deselected = [...skippedTokenIds].filter(id => !selectedIds.has(id));
+		deselected.forEach(id => skippedTokenIds.delete(id));
+		this.redrawTokens(deselected);
+	},
+	queueUpdate(update: () => Promise<void>) {
+		updateQueue = updateQueue.then(update).catch(error => console.error("Could not update the tokens", error));
 	},
 	forceUpdate() {
-		this.combatantCache = {};
-		this.updateCombatants();
+		room.lastUpdateMs = Date.now();
+		this.queueUpdate(async () => {
+			this.combatantCache = {};
+			await this.updateCombatants();
+		});
+	},
+	/** Redraw specific tokens, because the combatant they belong to may have changed */
+	redrawTokens(ids: string[]) {
+		if (ids.length === 0)
+			return;
+
+		ids.forEach(id => changedTokenIds.add(id));
+		clearTimeout(changedTokensTimer);
+		changedTokensTimer = setTimeout(() => {
+			const changedIds = new Set(changedTokenIds);
+			changedTokenIds.clear();
+			this.queueUpdate(async () => {
+				// Everyone in the room gets the same changes. Only let the GM handle them, or attachments are added twice.
+				if (await OBR.player.getRole() === "GM")
+					await this.updateCombatants(changedIds);
+			});
+		}, redrawDelayMs);
+	},
+	/** Remember the names and sizes of all tokens, and redraw the ones which were renamed or resized */
+	trackTokens(items: Item[]) {
+		const tokens = items.filter(isCharacterToken);
+		// Compare the label too: a token without one goes by its item name, but is not matched automatically
+		const names = new Map(tokens.map(item => [item.id, getTokenName(item)]));
+		const labels = new Map(tokens.map(item => [item.id, item.text.plainText]));
+		const sizes = new Map(tokens.map(item => [item.id, getSizeKey(item)]));
+		const changed = tokens.filter(({ id }) =>
+			knownLabels.has(id) && (
+				knownLabels.get(id) !== labels.get(id)
+				|| this.tokenNames.get(id) !== names.get(id)
+				|| knownSizes.get(id) !== sizes.get(id)
+			)
+		);
+
+		knownLabels = labels;
+		knownSizes = sizes;
+		this.tokenNames = names;
+		this.tokenLabels = new Set([...labels.values()].map(normalizeName));
+		this.redrawTokens(changed.map(item => item.id));
+	},
+	async init() {
+		await nameLinks.init();
+
+		OBR.scene.items.onChange(items => this.trackTokens(items));
+		const loadScene = async (isReady: boolean) => this.trackTokens(isReady ? await OBR.scene.items.getItems() : []);
+		OBR.scene.onReadyChange(isReady => void loadScene(isReady));
+		await loadScene(await OBR.scene.isReady());
+
+		OBR.player.onChange(() => void this.redrawDeselected());
+		OBR.party.onChange(() => void this.redrawDeselected());
+
+		// Redraw the tokens involved in a link which was added, changed or removed
+		watch(() => nameLinks.links, (links, oldLinks) => {
+			const changed = Object.keys({ ...links, ...oldLinks }).filter(name => links[name] !== oldLinks[name]);
+			const names = new Set(changed.flatMap(name => [name, links[name] ?? name, oldLinks[name] ?? name]).map(normalizeName));
+			this.redrawTokens([...this.tokenNames].filter(([, name]) => names.has(normalizeName(name))).map(([id]) => id));
+		});
+
+		// Show who can be linked, without waiting for the next update from Discord
+		const loadCombatants = () => {
+			this.fetchCombatants().catch(error => console.error("Could not load the initiative", error));
+		};
+		watch(() => room.channelId, loadCombatants);
+		loadCombatants();
 	},
 	async clear(stop?: boolean) {
 		const currentAttachments = await OBR.scene.items.getItems<Shape>((item) => {
@@ -149,6 +301,9 @@ export default reactive({
 			room.setChannel("", true);
 	},
 	runEffects() {
-		this.updateCombatants();
+		room.lastUpdateMs = Date.now();
+		this.queueUpdate(async () => this.updateCombatants());
 	}
 });
+
+export default tokenManager;

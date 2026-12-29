@@ -3,6 +3,8 @@ import { computed, onMounted, ref, watch } from "vue";
 import room from "../managers/ChannelConnection";
 import { socket } from "../socket";
 import OBR from "@owlbear-rodeo/sdk";
+import IconConfirm from "~icons/lucide/check";
+import IconEdit from "~icons/lucide/pencil";
 
 const guildId = ref(room.guildId);
 onMounted(() => {
@@ -96,11 +98,7 @@ socket.on("updateGuild", async (serverId) => {
 		<div class="guild">
 			<b>
 				{{ isEditingGuild ? 'Choose server' : 'Server' }}
-				<svg v-if="!isEditingGuild" @click="isEditingGuild = true" xmlns="http://www.w3.org/2000/svg" width="32"
-					height="32" viewBox="0 0 20 20">
-					<path fill="#888888"
-						d="m16.77 8l1.94-2a1 1 0 0 0 0-1.41l-3.34-3.3a1 1 0 0 0-1.41 0L12 3.23zM1 14.25V19h4.75l9.96-9.96l-4.75-4.75z" />
-				</svg>
+				<IconEdit v-if="!isEditingGuild" @click="isEditingGuild = true" />
 			</b>
 			<div class="input">
 				<template v-if="!isEditingGuild">
@@ -119,18 +117,14 @@ socket.on("updateGuild", async (serverId) => {
 					<div class="check-wrapper">
 						<input v-if="isEditingGuild" v-model.lazy="guildId" type="text" placeholder="Guild ID"
 						pattern="\d{16,}" title="Enter a valid guild ID" @blur="isEditingGuild = false">
-						<svg @click="updateGuild()" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 20 20"><path fill="#888888" d="M7 14.2L2.8 10l-1.4 1.4L7 17L19 5l-1.4-1.4z"/></svg>
+						<IconConfirm @click="updateGuild()" />
 					</div>
 				</template>
 			</div>
 		</div>
 		<div class="channel" v-if="guildData?.channels">
 			<b> {{ isEditingChannel ? 'Choose channel' : 'Channel' }}
-				<svg v-if="!isEditingChannel" @click="isEditingChannel = true" xmlns="http://www.w3.org/2000/svg"
-					width="32" height="32" viewBox="0 0 20 20">
-					<path fill="#888888"
-						d="m16.77 8l1.94-2a1 1 0 0 0 0-1.41l-3.34-3.3a1 1 0 0 0-1.41 0L12 3.23zM1 14.25V19h4.75l9.96-9.96l-4.75-4.75z" />
-				</svg>
+				<IconEdit v-if="!isEditingChannel" @click="isEditingChannel = true" />
 			</b>
 			<div class="input">
 				<template v-if="!isEditingChannel">
@@ -196,10 +190,6 @@ socket.on("updateGuild", async (serverId) => {
 		margin: auto;
 		translate: 0 2px;
 		color: white;
-
-		path {
-			fill: white
-		}
 	}
 
 	.input {

@@ -1,0 +1,91 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import nameLinks, { normalizeName } from "../managers/NameLinks";
+import tokenManager from "../managers/TokenManager";
+import { useIsGM } from "../useIsGM";
+
+const isGM = useIsGM();
+
+const combatantNames = computed(() => Object.keys(tokenManager.combatants));
+const tokenNames = computed(() => [...new Set(tokenManager.tokenNames.values())].sort((a, b) => a.localeCompare(b)));
+// Links for combatants which are not in the current combat, these are kept for the next time they show up
+const otherLinks = computed(() => Object.entries(nameLinks.links).filter(([name]) => !combatantNames.value.includes(name)));
+
+const isInScene = (name: string) => tokenNames.value.some(tokenName => normalizeName(tokenName) === normalizeName(name));
+const automaticLabel = (name: string) => tokenManager.tokenLabels.has(normalizeName(name)) ? "Same name" : "No matching token";
+
+const onSelect = (combatantName: string, event: Event) => {
+	void nameLinks.setLink(combatantName, (event.target as HTMLSelectElement).value);
+};
+</script>
+
+<template>
+	<div v-if="isGM" class="links">
+		<h2> Name Links </h2>
+		<p v-if="combatantNames.length === 0">
+			No combatants found in this channel.
+		</p>
+		<template v-else>
+			<p> Choose a token for combatants whose names differ. </p>
+			<label v-for="name in combatantNames" :key="name">
+				<span>{{ name }}</span>
+				<select :value="nameLinks.links[name] ?? ''" @change="onSelect(name, $event)">
+					<option value="">
+						{{ automaticLabel(name) }}
+					</option>
+					<option v-if="nameLinks.links[name] && !tokenNames.includes(nameLinks.links[name])" :value="nameLinks.links[name]">
+						{{ nameLinks.links[name] }}{{ isInScene(nameLinks.links[name]) ? "" : " (not in this scene)" }}
+					</option>
+					<option v-for="tokenName in tokenNames" :key="tokenName" :value="tokenName">
+						{{ tokenName }}
+					</option>
+				</select>
+			</label>
+		</template>
+		<template v-if="otherLinks.length > 0">
+			<h3> Not in this combat </h3>
+			<div v-for="[name, tokenName] in otherLinks" :key="name" class="saved">
+				<span>{{ name }} → {{ tokenName }}</span>
+				<button type="button" @click="nameLinks.setLink(name, '')">
+					Remove
+				</button>
+			</div>
+		</template>
+	</div>
+</template>
+
+<style scoped>
+.links {
+	display: grid;
+	gap: .5rem;
+	margin: 0 1rem 1rem;
+
+	h2 {
+		margin-block: 1.5rem 0;
+	}
+
+	h3, p {
+		margin: 0;
+	}
+
+	label, .saved {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: .5rem;
+		align-items: center;
+		text-align: left;
+	}
+
+	.saved {
+		grid-template-columns: 1fr auto;
+	}
+
+	span {
+		overflow-wrap: anywhere;
+	}
+
+	select {
+		width: 100%;
+	}
+}
+</style>

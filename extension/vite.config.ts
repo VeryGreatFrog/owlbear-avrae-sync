@@ -1,9 +1,11 @@
 import vue from "@vitejs/plugin-vue";
+import icons from "unplugin-icons/vite";
 
 export default {
 	root: ".",
 	plugins: [
 		vue(),
+		icons({ compiler: "vue3" }),
 	],
 	build: {
 		outDir: "../build/extension",
