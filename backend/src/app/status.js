@@ -4,8 +4,10 @@ const graceMs = 10_000;
 const outages = new Set(["database", "discord"]);
 const timers = new Map();
 const listeners = [];
+/** Everything that can't be reached now */
+export const getOutages = () => [...outages];
 /** What can't be reached now, or nothing when everything works */
-export const getOutage = () => [...outages][0];
+export const getOutage = () => getOutages()[0];
 /** Run something when an outage starts or ends */
 export const onStatusChange = (listener) => {
     listeners.push(listener);

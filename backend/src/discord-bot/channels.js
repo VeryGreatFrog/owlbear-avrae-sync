@@ -3,7 +3,8 @@ import { collections } from "../database/database.js";
 import { getReadyClient } from "./readyClient.js";
 import { buildStartAlias } from "./startAlias.js";
 import { getUnreadableChannels } from "./unreadable.js";
-const isBlocked = (guild, channelId) => {
+/** Whether the bot has no access to a channel, as far as known */
+export const isBlocked = (guild, channelId) => {
     const channel = guild.channels.cache.get(channelId);
     const { me } = guild.members;
     // Archived threads are not in the cache, which says nothing about the access to them

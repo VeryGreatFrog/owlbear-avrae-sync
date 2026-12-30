@@ -1,6 +1,7 @@
 import { Server } from "socket.io";
 import { getChannels } from "../discord-bot/channels.js";
 import { trackMapTab } from "./mapTabs.js";
+import { trackReports } from "./reports.js";
 import { getOutage, onStatusChange } from "./status.js";
 let io;
 export const initSocket = (httpServer) => {
@@ -12,6 +13,7 @@ export const initSocket = (httpServer) => {
         console.info("Socket connected");
         socket.emit("status", getOutage() ?? "ok");
         trackMapTab(socket);
+        trackReports(socket);
         socket.on("getChannels", async (guildId, callback) => {
             if (typeof guildId !== "string" || typeof callback !== "function")
                 return;
