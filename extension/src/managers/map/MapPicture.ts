@@ -1,16 +1,16 @@
 import type { Item, Metadata } from "@owlbear-rodeo/sdk";
-import type { MapMode, MapOutcome, MapRequest } from "../../types";
+import type { MapMode, MapRequest } from "../../types";
 import type { MapDistances } from "./MapImage";
 import OBR from "@owlbear-rodeo/sdk";
 import { reactive, watch } from "vue";
-import { createQueue, getPluginId, isPlayerGM } from "../../helper";
+import { getPluginId, isPlayerGM } from "../../helper";
 import { server, socket } from "../../socket";
 import room from "../ChannelConnection";
 import tokenManager from "../combat/TokenManager";
 import { describePositions, drawMap } from "./MapImage";
 import { deleteLink, describeRefusal, emptyLink, parseRoomUrl, problems, readAnswer, readLink, requestLink, saveLink, uploadPictures } from "./MapLink";
 import { readScene } from "./MapReader";
-import { MapUnavailableError, TokenNotVisibleError } from "./MapScene";
+import { MapUnavailableError } from "./MapScene";
 
 // How long to wait after a turn, as Avrae often changes a few things at once
 const turnDelayMs = 1500;
@@ -50,8 +50,6 @@ const getTurn = () => {
 	return combatStatus === "active" && names.length > 0 ? JSON.stringify([combatId, round, ...names]) : "";
 };
 
-// Several players can ask for their map at once, so draw them one after another
-const personalQueue = createQueue();
 // What is going to be posted, by the reason for it
 const timers: { turn?: ReturnType<typeof setTimeout>; move?: ReturnType<typeof setTimeout> } = {};
 const clearTimers = () => {
@@ -236,38 +234,10 @@ const mapPicture = reactive({
 		}
 	},
 
-	/** Make the picture around one character, and send it for the person who asked. Returns what the server has to know. */
-	async sendPersonal(channelId: string, token: string, requestId: string, character: string): Promise<MapOutcome> {
-		if (token === "" || !await isPlayerGM())
-			return "failed";
-		try {
-			const { whole, distances } = await drawMap(await readScene(character));
-			const picture = await toJpeg(whole);
-			if (channelId !== room.channelId)
-				return "failed";
-			const response = await uploadPictures(channelId, token, { whole: picture, distances, requestId });
-			return response.ok ? "posted" : "failed";
-		}
-		catch (error) {
-			if (error instanceof TokenNotVisibleError)
-				return "notVisible";
-			if (error instanceof MapUnavailableError)
-				this.problem = error.message;
-			else
-				console.error("Could not make a personal map", error);
-			return "failed";
-		}
-	},
-	/** Someone asked for the map in Discord. Returns what the server has to know, if anything. */
-	async answerRequest({ channelId, requestId, character }: MapRequest): Promise<MapOutcome | undefined> {
-		if (channelId !== room.channelId || !this.isOn)
-			return undefined;
-		if (character === undefined) {
+	/** Someone asked for the map in Discord */
+	async answerRequest({ channelId, requestId }: MapRequest) {
+		if (channelId === room.channelId && this.isOn)
 			await this.post("request", requestId);
-			return undefined;
-		}
-		const { token } = this;
-		return personalQueue(async () => this.sendPersonal(channelId, token, requestId, character)).catch((): MapOutcome => "failed");
 	},
 
 	/** Post the map again once the tokens stand still. The items may include hidden ones. */
@@ -304,7 +274,10 @@ const mapPicture = reactive({
 		// The server forgets its tabs when it restarts, and can't check them without its database
 		watch(() => server.isWorking, isWorking => isWorking && void this.report());
 		// The server waits until this is answered
-		socket.on("drawMap", async (request, answer) => answer(await this.answerRequest(request)));
+		socket.on("drawMap", async (request, answer) => {
+			await this.answerRequest(request);
+			answer();
+		});
 		watch(getTurn, (turn) => {
 			if (!this.isOn || !this.isAutomatic || turn === "" || turn === this.lastTurn)
 				return;

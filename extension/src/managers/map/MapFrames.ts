@@ -11,8 +11,6 @@ const closeUpMarginCells = 1.5;
 const closeUpMinCells = 8;
 // A close-up which shows more of the map than this is not worth a second picture
 const closeUpMaxPart = 0.65;
-// How much a personal picture shows on each side of the token
-const personalMarginCells = 8;
 
 export const intersect = (a: Box, b: Box): Box => ({
 	minX: Math.max(a.minX, b.minX),
@@ -64,12 +62,4 @@ export const getCloseUp = (tokens: Box[], whole: Box, dpi: number): Box | undefi
 	return Math.max(right - left, bottom - top) <= wholeSize * closeUpMaxPart
 		? { minX: left, minY: top, maxX: right, maxY: bottom }
 		: undefined;
-};
-
-/** The area around one token, with the token in the middle unless it is near an edge of the map */
-export const getSurroundings = ({ minX, minY, maxX, maxY }: Box, whole: Box, dpi: number): Box => {
-	const size = Math.max(maxX - minX, maxY - minY) + dpi * personalMarginCells * 2;
-	const [left, right] = widen(minX, maxX, size, whole.minX, whole.maxX);
-	const [top, bottom] = widen(minY, maxY, size, whole.minY, whole.maxY);
-	return { minX: left, minY: top, maxX: right, maxY: bottom };
 };

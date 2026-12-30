@@ -1,7 +1,7 @@
 import type { Image, Item } from "@owlbear-rodeo/sdk";
 import OBR, { isImage, isLine } from "@owlbear-rodeo/sdk";
 
-import { getPluginId, isPlayerGM } from "../../helper";
+import { copyText, getPluginId, isPlayerGM } from "../../helper";
 import tokenManager from "../combat/TokenManager";
 import { isDrawing, isInside, matchesBounds } from "../map/MapOutlines";
 import { MapUnavailableError } from "../map/MapScene";
@@ -12,17 +12,6 @@ import { getDisplayName, isCharacterToken } from "./Tokens";
 
 /** Avrae reads what is between quotes as one name, in which a quote needs a backslash */
 const toArgument = (name: string) => `-t "${name.replaceAll("\"", "\\\"")}"`;
-
-/** Whether the text was copied. Browsers can refuse this, as the click was outside of the extension. */
-const copy = async (text: string) => {
-	try {
-		await navigator.clipboard.writeText(text);
-		return true;
-	}
-	catch {
-		return false;
-	}
-};
 
 /** Show the text with a copy button, as a click inside the extension is allowed to copy */
 const openCopyWindow = async (text: string, note: string, anchorElementId: string) => {
@@ -69,7 +58,7 @@ const copyTargets = async (tokens: Image[], elementId: string, remark = "") => {
 		}
 
 		const text = [...targets].map(toArgument).join(" ");
-		if (await copy(text))
+		if (await copyText(text))
 			await OBR.notification.show(`Copied ${targets.size} ${targets.size === 1 ? "target" : "targets"}. ${note}`.trim(), note === "" ? "SUCCESS" : "WARNING");
 		else
 			await openCopyWindow(text, note, elementId);

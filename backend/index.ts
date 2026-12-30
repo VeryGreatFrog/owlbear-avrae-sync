@@ -4,6 +4,7 @@ import path from "node:path";
 import dotenv from "dotenv";
 import express from "express";
 import { app } from "./src/app/app.js";
+import { initBot } from "./src/app/bot.js";
 import { initInitiative } from "./src/app/initiative.js";
 import { initMapPictures } from "./src/app/mapPictures.js";
 import { handleError, requireDatabase } from "./src/app/middleware.js";
@@ -18,6 +19,8 @@ const port = process.env.PORT ?? "3000";
 const frontendPath = path.resolve(process.env.frontendPath ?? "../extension");
 
 app.set("trust proxy", "loopback");
+// Does not need the database
+initBot(client);
 app.use("/api", requireDatabase);
 initInitiative();
 initMapPictures(client);

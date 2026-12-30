@@ -18,6 +18,17 @@ export const capitalizeFirstLetter = (string: string) => string.charAt(0).toUppe
 /** Whether this is the extension of a GM. Everyone in the room gets the same updates, but only a GM may change things. */
 export const isPlayerGM = async () => await OBR.player.getRole() === "GM";
 
+/** Whether the text was copied. Browsers can refuse this, like when the click was outside of the extension. */
+export const copyText = async (text: string) => {
+	try {
+		await navigator.clipboard.writeText(text);
+		return true;
+	}
+	catch {
+		return false;
+	}
+};
+
 /** Make a function which runs tasks one at a time, in the order they came in. When one fails, the next ones still run. */
 export const createQueue = () => {
 	let last: Promise<unknown> = Promise.resolve();

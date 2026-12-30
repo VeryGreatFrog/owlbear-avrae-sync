@@ -91,42 +91,42 @@
 				font-size: 1.1rem;
 			}
 
+			/* Leaves room for the bar with the contents */
 			h2,
-			h3 {
-				scroll-margin-top: 1.5rem;
+			h3,
+			blockquote {
+				scroll-margin-top: 4.5rem;
 			}
 
 			/* The numbers follow the order on the page, so the contents have to list the sections in the same order */
 			main,
-			nav ul {
+			.contents {
 				counter-reset: section;
 			}
 
 			h2,
-			nav li {
+			.contents > li {
 				counter-increment: section;
-			}
-
-			h2 {
 				counter-reset: subsection;
 			}
 
-			h3 {
+			h3,
+			.contents ul li {
 				counter-increment: subsection;
 			}
 
 			h2::before,
-			nav li::before {
+			.contents > li > a::before {
 				content: counter(section) ". ";
 			}
 
-			h3::before {
+			h3::before,
+			.contents ul a::before {
 				content: counter(section) "." counter(subsection) " ";
 			}
 
 			h2::before,
-			h3::before,
-			nav li::before {
+			h3::before {
 				color: var(--muted);
 			}
 
@@ -199,6 +199,11 @@
 			.code code {
 				padding: 0;
 				background: none;
+			}
+
+			#alias pre {
+				white-space: pre-wrap;
+				overflow-wrap: anywhere;
 			}
 
 			#manifest {
@@ -295,19 +300,46 @@
 				margin-bottom: 1rem;
 			}
 
+			/* On a narrow screen, a bar at the top which shows the current section and opens the contents */
 			nav {
+				position: sticky;
+				top: 0;
+				z-index: 1;
 				margin: 1.5rem 0;
-				padding: 0.75rem 0;
 				border-block: 1px solid var(--line);
+				background: var(--background);
+			}
+
+			summary {
+				padding: 0.6rem 0;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+				font-weight: 600;
+				cursor: pointer;
+			}
+
+			#current {
+				margin-left: 0.5rem;
+				color: var(--muted);
+				font-weight: 400;
 			}
 
 			nav ul {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 0 1.25rem;
 				margin: 0;
 				padding: 0;
 				list-style: none;
+			}
+
+			.contents {
+				position: absolute;
+				inset: 100% 0 auto;
+				max-height: 70vh;
+				padding: 0.5rem;
+				overflow-y: auto;
+				border: 1px solid var(--line);
+				border-radius: 0 0 6px 6px;
+				background: var(--background);
 			}
 
 			nav li {
@@ -315,8 +347,34 @@
 			}
 
 			nav a {
-				display: inline-block;
-				padding: 0.35rem 0;
+				display: block;
+				padding: 0.25rem 0.6rem;
+				border-left: 2px solid transparent;
+				color: var(--text);
+				line-height: 1.4;
+				text-decoration: none;
+			}
+
+			nav ul ul a {
+				padding-left: 1.6rem;
+				color: var(--muted);
+				font-size: 0.875rem;
+			}
+
+			nav a:hover {
+				text-decoration: underline;
+			}
+
+			/* The section of the current subsection */
+			nav a.parent {
+				font-weight: 600;
+			}
+
+			nav a[aria-current] {
+				border-color: var(--link);
+				background: var(--panel);
+				color: var(--link);
+				font-weight: 600;
 			}
 
 			.muted {
@@ -327,9 +385,9 @@
 			@media (min-width: 64rem) {
 				body {
 					display: grid;
-					grid-template-columns: 11rem minmax(0, 44rem);
+					grid-template-columns: 16rem minmax(0, 44rem);
 					justify-content: center;
-					gap: 0 4rem;
+					gap: 0 3rem;
 					max-width: none;
 					padding-top: 4rem;
 				}
@@ -340,17 +398,33 @@
 				}
 
 				nav {
-					position: sticky;
-					top: 4rem;
+					top: 0;
 					grid-row: 1 / span 2;
 					align-self: start;
-					margin: 0;
+					max-height: 100vh;
+					margin: -2rem 0 0;
+					padding: 2rem 0;
+					overflow-y: auto;
+					scrollbar-width: thin;
+					border: 0;
+				}
+
+				/* scripts/help.js opens the contents, and there is no need to close them here */
+				details[open] summary {
+					display: none;
+				}
+
+				.contents {
+					position: static;
+					max-height: none;
 					padding: 0;
 					border: 0;
 				}
 
-				nav ul {
-					display: block;
+				h2,
+				h3,
+				blockquote {
+					scroll-margin-top: 1.5rem;
 				}
 
 				h1 {
@@ -374,21 +448,32 @@
 		</header>
 
 		<nav aria-label="Contents">
-			<ul>
-				<li><a href="#how">How it works</a></li>
-				<li><a href="#install">Install</a></li>
-				<li><a href="#combat">Run a combat</a></li>
-				<li><a href="#map">Map in Discord</a></li>
-				<li><a href="#names">Match names</a></li>
-				<li><a href="#buttons">Buttons</a></li>
-				<li><a href="#problems">Problems</a></li>
-				<li><a href="#credits">Credits</a></li>
-			</ul>
+			<!-- scripts/help.js adds the subsections, from the headings with an ID -->
+			<details>
+				<summary>Contents<span id="current"></span></summary>
+				<ul class="contents">
+					<li><a href="#how">How it works</a></li>
+					<li><a href="#install">Install</a></li>
+					<li><a href="#combat">Run a combat</a></li>
+					<li><a href="#map">Map in Discord</a></li>
+					<li><a href="#names">Match names</a></li>
+					<li><a href="#buttons">Buttons</a></li>
+					<li><a href="#problems">Problems</a></li>
+					<li><a href="#support">Questions and support</a></li>
+					<li><a href="#credits">Credits</a></li>
+				</ul>
+			</details>
 		</nav>
 
 		<main>
 			<h2 id="how">How it works</h2>
-			<p>When you start a combat with Avrae, it pins a message with the initiative order, like this one:</p>
+			<blockquote class="warning">
+				<p>
+					<strong>Start every combat with <code>!start</code>, not with <code>!init begin</code>.</strong> Otherwise
+					Initiative Leap can't see it. <a href="#start">Add <code>!start</code> to Avrae</a> first.
+				</p>
+			</blockquote>
+			<p>When you start a combat, Avrae posts a message with the initiative order, like this one:</p>
 			<div class="code">
 				<pre><code>Current initiative: 17 (round 1)
 ================================
@@ -402,7 +487,7 @@
 				room are updated to match.
 			</p>
 			<blockquote>
-				<p>You keep running combat in Discord as usual. Nothing is sent back to Avrae.</p>
+				<p>After <code>!start</code>, you keep running combat in Discord as usual. Nothing is sent back to Avrae.</p>
 			</blockquote>
 
 			<h3 id="tokens">What a token shows</h3>
@@ -428,7 +513,7 @@
 					<img src="screenshots/token-down.webp" alt="" width="80" height="80" loading="lazy" />
 					<dt>Down</dt>
 					<dd>
-						A white heart on a darkened token, for <a href="#player-characters">player characters</a> at 0 HP. It
+						A white heart on a darkened token, for unhidden creatures (characters) at 0 HP. It
 						disappears when they are healed. Avrae doesn't show death saves in the initiative, so a character who died
 						keeps the heart.
 					</dd>
@@ -437,8 +522,7 @@
 					<img src="screenshots/token-armor-class.webp" alt="" width="80" height="80" loading="lazy" />
 					<dt>Armor class</dt>
 					<dd>
-						A small shield in the top right corner of the token, only for
-						<a href="#player-characters">player characters</a>.
+						A small shield in the top right corner of the token, only for unhidden creatures (characters).
 					</dd>
 				</div>
 				<div>
@@ -464,13 +548,6 @@
 					</dd>
 				</div>
 			</dl>
-			<blockquote id="player-characters">
-				<p>
-					<strong>Who counts as a player character?</strong> Avrae doesn't say, so combatants with hidden health, in a
-					group, or with a name that ends in a number don't count as one. A creature you add with
-					<code>-h True</code> and a name of its own does, so it gets a shield. Its AC is also visible in Discord.
-				</p>
-			</blockquote>
 
 			<h2 id="install">Install</h2>
 			<p>
@@ -478,17 +555,12 @@
 				are the GM. You only do this once.
 			</p>
 
-			<h3>Add the Initiative Leap bot to Discord</h3>
+			<h3 id="bot">Add the Initiative Leap bot to Discord</h3>
 			<p id="invite">Ask whoever gave you this extension for the bot's invite link.</p>
-			<p>Then type this in the channel where you play, to let the Initiative Leap bot check the permissions:</p>
-			<div class="code">
-				<pre><code>/setup</code></pre>
-			</div>
-			<p>Only you can see its answer. These permissions are needed:</p>
-			<ul>
-				<li><strong>View Channel</strong> and <strong>Read Message History</strong> for the Initiative Leap bot.</li>
-				<li><strong>Pin Messages</strong> for Avrae. This is separate from Manage Messages.</li>
-			</ul>
+			<p>
+				The bot needs <strong>View Channel</strong> and <strong>Read Message History</strong> in the channel where you
+				play.
+			</p>
 			<blockquote>
 				<p>
 					<strong>Playing in a thread?</strong> Threads use the permissions of their channel. For a private thread, also
@@ -496,7 +568,39 @@
 				</p>
 			</blockquote>
 
-			<h3>Add the extension to Owlbear Rodeo</h3>
+			<h3 id="start">Add !start to Avrae</h3>
+			<blockquote class="warning">
+				<p>
+					<strong>Don't skip this.</strong> Discord only shows the Initiative Leap bot messages that mention it.
+					<code>!start</code> puts that mention in the name of the combat, and <code>!init begin</code> does not.
+				</p>
+			</blockquote>
+			<!-- scripts/help.js shows this instead of the list below it, as the command has the ID of the bot in it -->
+			<div id="alias" hidden>
+				<p>Copy this command and paste it in a channel of your Discord server. You only do this once per server.</p>
+				<div class="code">
+					<pre><code></code></pre>
+				</div>
+				<p>You can also find it in the extension, and in the answer to <code>/setup</code>.</p>
+			</div>
+			<ol id="alias-steps">
+				<li>
+					Type this in the channel where you play. Only you can see the answer.
+					<div class="code">
+						<pre><code>/setup</code></pre>
+					</div>
+				</li>
+				<li>
+					Copy the command that starts with <code>!servalias</code> from the answer, and paste it in the channel. You
+					only do this once per server. The extension also has it, with a <strong>Copy</strong> button.
+				</li>
+			</ol>
+			<p>
+				This needs Administrator, or a role named Server Aliaser or Dragonspeaker. Without those, change
+				<code>!servalias</code> to <code>!alias</code> to add it only for yourself.
+			</p>
+
+			<h3 id="extension">Add the extension to Owlbear Rodeo</h3>
 			<ol>
 				<li>
 					Copy this address:
@@ -514,7 +618,7 @@
 				</li>
 			</ol>
 
-			<h3>Connect your Discord server</h3>
+			<h3 id="server">Connect your Discord server</h3>
 			<ol>
 				<li>
 					In Discord, type <code>/setup</code> in the channel where you play, and copy the server ID from the answer.
@@ -536,11 +640,18 @@
 			</figure>
 
 			<h2 id="combat">Run a combat</h2>
+			<blockquote class="warning">
+				<p>
+					<strong>Start every combat with <code>!start</code>, not with <code>!init begin</code>.</strong> Otherwise
+					Initiative Leap can't see it. If you did use that, type <code>!start</code> in the same channel and then
+					change something, for example with <code>!init next</code>.
+				</p>
+			</blockquote>
 			<ol>
 				<li>
-					Start combat in Discord. Avrae posts the initiative message and pins it.
+					Start combat in Discord. <strong>Always use this command.</strong>
 					<div class="code">
-						<pre><code>!init begin</code></pre>
+						<pre><code>!start</code></pre>
 					</div>
 				</li>
 				<li>
@@ -703,7 +814,7 @@
 				<figcaption>What players see in Discord.</figcaption>
 			</figure>
 
-			<h3>Set it up</h3>
+			<h3 id="map-setup">Set it up</h3>
 			<ol>
 				<li>
 					Give the Initiative Leap bot the <strong>Send Messages</strong> and <strong>Attach Files</strong> permissions
@@ -733,7 +844,7 @@
 				</p>
 			</blockquote>
 
-			<h3>Choose when it is posted</h3>
+			<h3 id="map-when">Choose when it is posted</h3>
 			<figure>
 				<img
 					src="screenshots/map-settings.webp"
@@ -757,26 +868,12 @@
 				</dd>
 			</dl>
 
-			<h3>Commands for players</h3>
+			<h3 id="map-show">Ask for the map</h3>
 			<p>Everyone in the channel can ask for the map, also when it is posted automatically:</p>
 			<div class="code">
 				<pre><code>/map show</code></pre>
 			</div>
-			<p>Or for the map around their own character, with the distances from it:</p>
-			<div class="code">
-				<pre><code>/map me</code></pre>
-			</div>
-			<p>
-				Only you see the answer to <code>/map me</code>, and it doesn't replace the map in the channel. The bot knows
-				which character is yours once Avrae has announced its turn. Until then, or if you play more than one, pick it
-				under <strong>character</strong>. The bot remembers that for the channel.
-			</p>
-			<p>
-				The picture shows no more than <code>/map show</code> does. If your character's token is hidden or in the fog,
-				or doesn't match a name in Avrae, there is no personal map.
-			</p>
-
-			<h3>What is in a post</h3>
+			<h3 id="map-post">What is in a post</h3>
 			<ul>
 				<li>
 					<strong>Distances:</strong> the message lists how far the 10 nearest tokens are from the one whose turn it is,
@@ -804,7 +901,7 @@
 				</p>
 			</blockquote>
 
-			<h3>What stays hidden</h3>
+			<h3 id="map-hidden">What stays hidden</h3>
 			<p>
 				Hidden tokens and everything in the fog are left out. Pictures are close to what players see in Owlbear, but not
 				an exact copy. When fog shapes overlap, the picture can show less than Owlbear does.
@@ -871,8 +968,7 @@
 			<ul>
 				<li>
 					Creatures are <strong>hidden from players</strong>, so that an ambush stays a secret. Show them in Owlbear
-					when they appear. <a href="#player-characters">Player characters</a> are visible right away, so check a
-					creature you added with <code>-h True</code>.
+					when they appear.
 				</li>
 				<li><strong>Undo</strong> removes the tokens you just placed, until the next turn starts.</li>
 				<li>
@@ -922,8 +1018,8 @@
 			<h2 id="problems">Problems</h2>
 			<blockquote>
 				<p>
-					<strong>Not sure where to start?</strong> Type <code>/setup</code> in the channel where you play. The
-					Initiative Leap bot then checks its own permissions and those of Avrae.
+					<strong>Not sure where to start?</strong> Check that the combat was started with <code>!start</code>, and not
+					with <code>!init begin</code>.
 				</p>
 			</blockquote>
 			<dl class="questions">
@@ -958,18 +1054,21 @@
 					extension stays up to date. To let players update the tokens too, the GM has to allow them to create and
 					delete attachments and text in the permissions of the Owlbear room.
 				</dd>
+				<dt>"This combat was not started with !start"</dt>
+				<dd>
+					The Initiative Leap bot can't read the combat. Type <code>!start</code> in its channel, and then change
+					something, for example with <code>!init next</code>. If Avrae doesn't know <code>!start</code>,
+					<a href="#start">add it first</a>.
+				</dd>
 				<dt>My channel or thread is not in the list</dt>
 				<dd>
 					<ol>
-						<li>Type <code>/setup</code> there to check the permissions.</li>
 						<li>
-							Check that Avrae's initiative message is pinned. If it isn't, give Avrae the
-							<strong>Pin Messages</strong> permission or pin the message yourself.
+							Check that the combat was started with <code>!start</code>. If it wasn't, type <code>!start</code> there
+							now, and then change something, for example with <code>!init next</code>.
 						</li>
-						<li>
-							Check that the channel can be seen by the Initiative Leap bot, and that the bot has been added if it is a
-							private thread.
-						</li>
+						<li>Type <code>/setup</code> there. It says so when the Initiative Leap bot can't see the channel.</li>
+						<li>If it is a private thread, add the Initiative Leap bot to it by mentioning it there.</li>
 					</ol>
 				</dd>
 				<dt>A token shows nothing</dt>
@@ -1013,6 +1112,18 @@
 					are left out.
 				</dd>
 			</dl>
+
+			<h2 id="support">Questions and support</h2>
+			<p>
+				Do you have a question or an idea, or did you find a bug? <a href="https://discord.gg/YS7BfGGzDv">Join the Discord server</a>.
+				It is the server of Bestiary Builder, and Initiative Leap has its own channel there.
+			</p>
+			<blockquote>
+				<p>
+					<strong>Something not working?</strong> Look under <a href="#problems">Problems</a> first. If that doesn't help,
+					say what you did and which message you see. A screenshot of the extension helps too.
+				</p>
+			</blockquote>
 
 			<h2 id="credits">Credits</h2>
 			<p>

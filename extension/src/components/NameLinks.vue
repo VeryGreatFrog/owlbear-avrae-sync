@@ -58,7 +58,7 @@ const onSelect = (combatantName: string, event: Event) => {
 				<span>{{ name }}</span>
 				<span>{{ tokenName }}</span>
 				<button type="button" class="quiet" @click="nameLinks.setLink(name, '')">
-					Remove
+					Forget
 				</button>
 			</div>
 		</template>

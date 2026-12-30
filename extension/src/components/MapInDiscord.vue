@@ -58,7 +58,7 @@ watch(() => room.channelId, () => {
 		<template v-else>
 			<p class="muted">
 				<template v-if="mapPicture.isOn && !mapPicture.isAutomatic">
-					Anyone in the channel can type <code>/map show</code> to get the current map, or <code>/map me</code> for the map around their own character. Keep this room open for that.
+					Anyone in the channel can type <code>/map show</code> to get the current map. Keep this room open for that.
 				</template>
 				<template v-else-if="mapPicture.isOn">
 					A new picture is posted at every turn and a few seconds after tokens move, as long as you have this room open.

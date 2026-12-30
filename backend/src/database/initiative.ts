@@ -223,7 +223,7 @@ export const readInitiative = (content: string, previous?: InitiativeState): Ini
  * - Creatures get a numbered name by default, like "GO1".
  * A visible creature which the DM gave a name of its own can not be told apart. Its AC is also public in Discord.
  */
-export const isLikelyPlayer = ({ name, maxHp, group }: TrackedCombatant) =>
+const isLikelyPlayer = ({ name, maxHp, group }: TrackedCombatant) =>
 	maxHp !== undefined && maxHp > 0 && group === undefined && !/\d$/.test(name);
 
 const isDead = ({ hpStatus }: TrackedCombatant) => hpStatus === "Dead" || hpStatus === "Very Dead";

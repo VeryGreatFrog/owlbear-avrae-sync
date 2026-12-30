@@ -13,8 +13,6 @@ export interface MapScene {
 	combatantIds: Set<string>;
 	/** The tokens whose turn it is */
 	currentTurnIds: Set<string>;
-	/** The tokens of one character, for a picture of only the area around it */
-	centerIds?: Set<string>;
 	/** Get how far tokens are from another one, by item ID */
 	measure: (from: Image, others: Image[]) => Promise<Map<string, string>>;
 	grid: { dpi: number; type: GridType; color: GridColor; opacity: number; lineType: GridLineType };
@@ -22,6 +20,3 @@ export interface MapScene {
 
 /** Why there is no picture, in words for the GM */
 export class MapUnavailableError extends Error {}
-
-/** Players can not see the token to center on, or there is none. These have to look the same to them. */
-export class TokenNotVisibleError extends Error {}

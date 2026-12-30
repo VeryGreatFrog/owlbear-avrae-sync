@@ -72,7 +72,16 @@ export interface GuildData {
 	endedChannels: Record<string, string>;
 	/** The IDs of those channels which the bot has no access to, so it does not notice what happens there */
 	blockedChannels: string[];
+	/** The names of the channels with a combat which the bot can't read, as it was started without the alias, by channel ID */
+	unreadableChannels: Record<string, string>;
+	/** The command for Avrae which adds "!start". It is the only way to start a combat which the bot can read. */
+	startAlias: string;
 }
+
+/** The answer of /api/bot, for the help page: the Discord ID of the bot, and the command for Avrae which adds "!start" */
+export type BotAnswer =
+	| { id: string; startAlias: string }
+	| { error: Dependency };
 
 /** Why there is no data about a Discord server. Only "unknownServer" says something about its ID. */
 export type GuildProblem = "unknownServer" | "unknown" | Dependency;
@@ -95,12 +104,7 @@ export interface MapSharing {
 export interface MapRequest {
 	channelId: string;
 	requestId: string;
-	/** The combatant to center the picture on, for a map which only one person sees */
-	character?: string;
 }
-
-/** How a personal map went. The upload itself already tells whether another map was posted. */
-export type MapOutcome = "posted" | "failed" | "notVisible";
 
 export interface ServerToClientEvents {
 	/** Sent at every connection and every change */
@@ -108,7 +112,8 @@ export interface ServerToClientEvents {
 	/** The channels of a server may have changed */
 	updateGuild: (guildId: string | null) => void;
 	initUpdate: (channelId: string) => void;
-	drawMap: (request: MapRequest, answer: (outcome?: MapOutcome) => void) => void;
+	/** Asks for a picture, which is answered once it was uploaded or failed */
+	drawMap: (request: MapRequest, answer: () => void) => void;
 }
 
 /** What the extension should send. Anyone can connect, so the backend has to check all of it. */

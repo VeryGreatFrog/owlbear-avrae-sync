@@ -16,14 +16,14 @@ This is for people who change the code. To run it, see the [README](../README.md
 
 ```mermaid
 flowchart LR
-    avrae[Avrae edits its<br>pinned message] --> bot[Bot reads<br>the message]
+    avrae[Avrae edits its<br>initiative message] --> bot[Bot reads<br>the message]
     bot --> db[(MongoDB)]
     db -- "initUpdate, by socket" --> ext[Extension of<br>everyone in the room]
     ext -- "GET /api/getInit" --> db
     ext --> gm[One extension<br>draws on the tokens]
 ```
 
-1. Avrae pins one message per combat and edits it at every change. Discord tells the bot, and `discord-bot/events/messageUpdate.ts` decides whether a combat started, changed or ended.
+1. Avrae has one message per combat and edits it at every change. Discord tells the bot, and `discord-bot/events/messageUpdate.ts` decides whether a combat started, changed or ended. This only works for combats that were started with `!start`, see [Text of messages](#things-that-are-easy-to-break).
 2. `database/initiative.ts` reads the text of the message. Avrae leaves things out when it gets too long, so that is filled in with what earlier versions said.
 3. `database/combats.ts` saves the result and sends `initUpdate` with the ID of the channel to every open extension.
 4. An extension that is connected to that channel asks for the combat with `/api/getInit`.
@@ -79,12 +79,13 @@ The types are in `backend/src/contract.ts`, except for those of the map routes.
 
 | Route | What it does |
 | --- | --- |
+| `GET /api/bot` | The ID of the bot and the command that adds `!start`, for the help page |
 | `GET /api/getInit/:id` | The combat in a channel, that it ended, or that there is none |
 | `POST /api/map/link` | Trades a code from `/map link` for a token |
 | `DELETE /api/map/link/:channelId` | Removes the link of this browser |
 | `POST /api/map/picture/:channelId` | Posts a picture of the map |
 
-The last two need the token as `Authorization: Bearer <token>`. Every route answers with status 503 and `{ "error": "database" }` during an outage of the database.
+The last two need the token as `Authorization: Bearer <token>`. During an outage of the database, every route except `/api/bot` answers with status 503 and `{ "error": "database" }`. `/api/bot` does that with `"discord"` until the bot has logged in.
 
 | Socket event | From | What it says |
 | --- | --- | --- |
@@ -106,7 +107,6 @@ In the database `avraesync`:
 | `activeInits` | The last combat of each channel, which is kept after it ended until the next one |
 | `mapLinks` | Which browsers may post the map in a channel. It only has a hash of each token. |
 | `mapPictures` | The messages with the last picture and notice in a channel, to replace them |
-| `mapCharacters` | The character someone chose with `/map me` |
 
 In Owlbear and the browser:
 
@@ -128,7 +128,7 @@ Discord does not repeat every change that the bot missed, and nobody has to keep
 - For every running combat, when the bot starts and after an outage.
 - For one channel, when an extension asks for it and nobody did so for 5 minutes. This also finds a combat that the backend did not know about yet.
 
-It ignores pinned combats that did not change for 7 days, as most likely nobody ended those. It looks for the end of a combat in the last 100 messages.
+It looks in the last 100 messages, and in the pinned ones as Avrae may have pinned a combat that is further back. It ignores combats that did not change for 7 days, as most likely nobody ended those.
 
 **The extension** asks for the combat when a room or scene opens, and when the connection is back. The scene remembers which combat its tokens show (`managers/combat/FollowedCombat.ts`). When that is another one now, the old markers are removed first. Creatures that died in the meantime still get their X, but an X that the GM removed does not come back.
 
@@ -151,7 +151,7 @@ Owlbear can't make a picture of the map, so the GM's extension draws the scene a
 2. The extension posts a picture at every turn and after visible tokens moved, or only when someone uses `/map show`. The GM chooses which.
 3. The bot replaces its last picture in the channel with the new one.
 
-`/map me` shows someone the map around their own character, which only they can see. For both commands, the backend asks the open tabs one by one until one of them sends a picture (`app/mapCommands.ts`). It says so in Discord when no tab is open.
+For `/map show`, the backend asks the open tabs one by one until one of them sends a picture (`app/mapCommands.ts`). It says so in Discord when no tab is open.
 
 The picture must never show more than players see in Owlbear. When that is not certain, like in a scene with dynamic fog, there is no picture at all (`managers/map/MapFog.ts`).
 
@@ -160,6 +160,7 @@ The picture must never show more than players see in Owlbear. When that is not c
 - **Plugin ID.** `getPluginId` in `extension/src/helper.ts` still has the old name of the project. Existing rooms use it for everything they saved, so a new name would lose all of that.
 - **Addresses.** People install `manifest.json` and open `help.html` by their address. Scenes save the addresses of the images on tokens, so moving those files, or the whole site, breaks what is already drawn.
 - **Avrae's texts.** The backend recognizes a combat and its end by the exact text of Avrae's messages. When Avrae changes those, look at `isInitiative` and `isEnded` in `database/initiative.ts`, and `endedText` in `discord-bot/catchUp.ts`.
+- **Text of messages.** Without the Message Content intent, Discord leaves out the text of every message that does not mention the bot. So a combat has to be started with the `!start` alias (`discord-bot/startAlias.ts`), which puts a mention in its name, outside of the code block. `/setup` and the extension both show it. A combat without that mention looks like an empty message. When Avrae pinned that, `discord-bot/unreadable.ts` notices it and the extension says so.
 - **Player characters.** Avrae does not say who is one. `isLikelyPlayer` in `database/initiative.ts` guesses it, and only they get their armor class sent to the extension.
 - **`contract.ts`.** The extension only imports its types, so it can't have code that runs.
 

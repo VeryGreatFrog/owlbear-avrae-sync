@@ -13,6 +13,7 @@ import tokenManager from "../managers/combat/TokenManager";
 import { server } from "../socket";
 import { useGuild } from "../useGuild";
 import { useIsGM } from "../useIsGM";
+import StartCommand from "./StartCommand.vue";
 
 const isGM = useIsGM();
 const { guildData, guildProblem, isBlocked, setGuild } = useGuild();
@@ -47,11 +48,22 @@ const hasCombats = computed(() => Object.keys(guildData.value?.channels ?? {}).l
 /** The name of the connected channel, when it has a combat */
 const connectedName = computed(() => Object.values(guildData.value?.channels ?? {}).find(channels => room.channelId in channels)?.[room.channelId]);
 
+/** The names of the channels with a combat which was started in a way that the bot can't read */
+const unreadable = computed(() => {
+	const channels = guildData.value?.unreadableChannels ?? {};
+	const connected = channels[room.channelId];
+	// While a combat is followed, those in other channels don't matter
+	if (connected !== undefined || connectedName.value !== undefined)
+		return connected === undefined ? [] : [connected];
+	return Object.values(channels);
+});
+const isFollowing = computed(() => connectedName.value !== undefined && unreadable.value.length === 0);
+
 /** The name of the connected channel while it has no combat, as it is not in the list then */
 const waitingName = computed(() => {
 	if (room.channelId === "" || connectedName.value !== undefined)
 		return undefined;
-	return guildData.value?.endedChannels?.[room.channelId] ?? "This channel";
+	return guildData.value?.endedChannels?.[room.channelId] ?? guildData.value?.unreadableChannels?.[room.channelId] ?? "This channel";
 });
 
 /** What is missing before the tokens can follow a combat, if anything */
@@ -66,7 +78,7 @@ const problem = computed(() => {
 		return {
 			type: "server",
 			title: "No server connected",
-			help: isGM.value ? "Paste the ID of your Discord server to start." : "The GM has to connect a Discord server first."
+			help: isGM.value ? "Type /setup in Discord to get your server ID, and the !start command which every combat needs." : "The GM has to connect a Discord server first."
 		} as const;
 	}
 	if (guildProblem.value === "unknownServer") {
@@ -105,18 +117,26 @@ const problem = computed(() => {
 		title: "No channel connected",
 		help: hasCombats.value
 			? "Choose the channel or thread of your combat."
-			: "There is no active combat in this server. Start one in Discord with !init begin, then choose its channel or thread here."
+			: "There is no active combat in this server. Start one in Discord with !start, then choose its channel or thread here."
 	} as const;
 });
 
 /** How the connected combat is followed, when nothing is missing */
 const connection = computed(() => {
+	if (guildData.value?.unreadableChannels?.[room.channelId] !== undefined) {
+		return {
+			type: "waiting",
+			icon: IconWaiting,
+			title: "Can't read this combat",
+			help: "It was not started with !start, so tokens don't update."
+		} as const;
+	}
 	if (connectedName.value === undefined) {
 		return {
 			type: "waiting",
 			icon: IconWaiting,
 			title: "Waiting for a combat",
-			help: "It shows up by itself after !init begin in this channel."
+			help: "It shows up by itself after !start in this channel. After !init begin, it does not."
 		} as const;
 	}
 	// The combat is known in Discord, but could not be fetched yet
@@ -136,6 +156,7 @@ const connection = computed(() => {
 </script>
 
 <template>
+	<StartCommand v-if="guildData && !isFollowing" :alias="guildData.startAlias" :unreadable="unreadable" :is-following="false" />
 	<section v-if="problem || guildData" class="connection" :class="problem ? 'disconnected' : connection.type">
 		<div v-if="problem" class="status" role="status">
 			<h2><IconDisconnected /> {{ problem.title }}</h2>
@@ -185,7 +206,7 @@ const connection = computed(() => {
 					{{ waitingName }} (no combat)
 				</option>
 				<option v-if="!hasCombats" disabled value="d">
-					No channels found in this server. Have you started Avrae Initiative?
+					No channels found in this server. Start a combat with !start.
 				</option>
 				<option v-else value="">
 					{{ room.channelId === "" ? "Choose a channel or thread" : "No channel" }}
@@ -201,6 +222,7 @@ const connection = computed(() => {
 	<section v-else class="muted">
 		Waiting for Discord...
 	</section>
+	<StartCommand v-if="guildData && isFollowing" :alias="guildData.startAlias" :unreadable="[]" is-following />
 </template>
 
 <style scoped>

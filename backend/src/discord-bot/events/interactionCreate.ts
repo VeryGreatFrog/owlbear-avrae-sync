@@ -5,14 +5,10 @@ import { getOutage } from "@/src/app/status.js";
 export default {
 	name: Events.InteractionCreate,
 	async execute(interaction) {
-		if (!interaction.isAutocomplete() && !interaction.isChatInputCommand())
+		if (!interaction.isChatInputCommand())
 			return;
 
 		const command = interaction.client.commands.get(interaction.commandName);
-		if (interaction.isAutocomplete()) {
-			await command?.autocomplete?.(interaction).catch(error => console.error("Could not make suggestions: ", error));
-			return;
-		}
 		if (!command) {
 			console.error(`No command matching ${interaction.commandName} was found.`);
 			return;

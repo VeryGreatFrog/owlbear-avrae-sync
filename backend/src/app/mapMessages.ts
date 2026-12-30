@@ -76,14 +76,12 @@ export const buildMessage = ([whole, closeUp]: Pictures, text: string) => {
 export const noTab = "The GM has to open the room in the browser that is linked to this channel, with this channel selected in Initiative Leap.";
 
 /** Why a tab did not share the map */
-export type Failure = "failed" | "timeout" | "closed" | "notVisible";
+export type Failure = "failed" | "timeout" | "closed";
 
-export const describeFailure = (outcome: Failure, command: string, character = "") => ({
-	closed: `⚠️ **I tried to get the map, but nobody who can share it has the Owlbear tab open.** ${noTab} Then use \`${command}\` again.`,
-	timeout: `⚠️ **I tried to get the map, but the open Owlbear tab did not answer.** The GM can bring that tab to the front. Then use \`${command}\` again.`,
-	failed: "⚠️ **An Owlbear tab is open, but it could not share the map.** The GM can see why under **Map in Discord** in Initiative Leap.",
-	// The same words for each reason, as a difference would tell that there is a hidden token
-	notVisible: `⚠️ **I can't find ${toPlain(character)} on the part of the map that players can see.** The token needs the same name as in Avrae, or a link by the GM in Initiative Leap, and has to be visible to players and out of the fog. \`/map show\` has the whole map.`
+export const describeFailure = (outcome: Failure) => ({
+	closed: `⚠️ **I tried to get the map, but nobody who can share it has the Owlbear tab open.** ${noTab} Then use \`/map show\` again.`,
+	timeout: "⚠️ **I tried to get the map, but the open Owlbear tab did not answer.** The GM can bring that tab to the front. Then use `/map show` again.",
+	failed: "⚠️ **An Owlbear tab is open, but it could not share the map.** The GM can see why under **Map in Discord** in Initiative Leap."
 })[outcome];
 
 /** Why there can't be a map in a channel, whatever tab is open */

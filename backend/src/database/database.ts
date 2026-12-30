@@ -1,6 +1,5 @@
 import type { Collection } from "mongodb";
 import type { InitData } from "./combats.js";
-import type { MapCharacter } from "./mapCharacters.js";
 import type { MapLink, MapPicture } from "./mapLinks.js";
 import { MongoClient, ServerApiVersion } from "mongodb";
 import { setWorking } from "../app/status.js";
@@ -12,7 +11,6 @@ export const collections: {
 	activeInits?: Collection<InitData>;
 	mapLinks?: Collection<MapLink>;
 	mapPictures?: Collection<MapPicture>;
-	mapCharacters?: Collection<MapCharacter>;
 } = {};
 
 /** The filter for combats which did not end */
@@ -59,7 +57,6 @@ export const startDatabase = async () => {
 		collections.activeInits = database.collection("activeInits", { ignoreUndefined: true });
 		collections.mapLinks = database.collection("mapLinks");
 		collections.mapPictures = database.collection("mapPictures");
-		collections.mapCharacters = database.collection("mapCharacters");
 		await loadMessageCache();
 
 		client.on("topologyDescriptionChanged", ({ newDescription }) =>

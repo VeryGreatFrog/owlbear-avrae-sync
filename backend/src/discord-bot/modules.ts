@@ -1,5 +1,5 @@
 /* What the files in the commands and events folders have to export, which client.ts loads */
-import type { AutocompleteInteraction, ChatInputCommandInteraction, ClientEvents, Collection, RESTPostAPIChatInputApplicationCommandsJSONBody } from "discord.js";
+import type { ChatInputCommandInteraction, ClientEvents, Collection, RESTPostAPIChatInputApplicationCommandsJSONBody } from "discord.js";
 import { isRecord } from "../helper.js";
 
 export interface Command {
@@ -8,7 +8,6 @@ export interface Command {
 		toJSON: () => RESTPostAPIChatInputApplicationCommandsJSONBody;
 	};
 	execute: (interaction: ChatInputCommandInteraction) => Promise<void>;
-	autocomplete?: (interaction: AutocompleteInteraction) => Promise<void>;
 }
 
 export interface BotEvent<Name extends keyof ClientEvents = keyof ClientEvents> {

@@ -2,8 +2,8 @@ import type { Request } from "express";
 import { Buffer } from "node:buffer";
 import { isRecord } from "../helper.js";
 
-/** The longest name of a combatant or token which is used in a message or picked from a list */
-export const maxNameLength = 100;
+// The longest name of a token which is used in a message
+const maxNameLength = 100;
 
 interface Distance {
 	name: string;

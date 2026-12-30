@@ -2,6 +2,9 @@
 
 Shows the initiative of [Avrae](https://avrae.io/) in Discord on the tokens in an [Owlbear Rodeo](https://www.owlbear.rodeo/) room: health, conditions, whose turn it is and more. It can also post the map in Discord.
 
+> [!WARNING]
+> **Start every combat with `!start`, not with `!init begin`.** Otherwise Initiative Leap can't see it. [Add `!start` to Avrae](#add-start-to-avrae) first.
+
 It has two parts:
 
 - **`backend`** is a Node.js server. It runs a Discord bot that reads the initiative messages of Avrae, saves them in MongoDB and tells the extension about changes.
@@ -26,7 +29,7 @@ You need:
 ### 1. Make a Discord bot
 
 1. Make an application in the [Discord developer portal](https://discord.com/developers/applications). The Help page calls it the Initiative Leap bot, so name it Initiative Leap if other people will use it.
-2. On its **Bot** page, copy the token and turn on **Message Content Intent**. Without it, Discord leaves the text out of every message the bot looks up.
+2. On its **Bot** page, copy the token. You can leave **Message Content Intent** off.
 3. Fill in the application ID in this link, open it, and add the bot to your server:
 
    ```
@@ -40,7 +43,14 @@ The link asks for these permissions:
 | View Channel, Read Message History | Reading the initiative |
 | Send Messages, Send Messages in Threads, Attach Files | Posting the map, so only needed for that |
 
-Avrae itself needs **Pin Messages**, because the bot only follows initiative messages that are pinned. Type `/setup` in a channel to check the permissions for reading the initiative there.
+#### Add `!start` to Avrae
+
+> [!WARNING]
+> **Every combat has to be started with `!start`.** The bot can't see a combat that was started with `!init begin`.
+
+Discord only shows the bot messages that mention it. `!start` is an alias that puts that mention in the name of the combat. Type `/setup` in Discord to get it, or copy it from the extension, and paste it once in your server. In a combat that already runs, `!start` changes the name, and the combat shows up at its next change.
+
+The bot misses the end of a combat when Avrae can't send a DM to whoever ends it, as it can't read the other message about that. The next combat then takes its place.
 
 ### 2. Start a database
 
@@ -90,7 +100,7 @@ While developing, the extension expects the backend on port 3000.
 | The backend says it can't connect to the database | Whether MongoDB runs, and `MONGO_DB_CONNECTION`. It keeps trying every 10 seconds. |
 | `Discord does not accept the bot token` | `DISCORD_BOT_TOKEN`, and restart the backend after changing it. |
 | `Could not listen to port 3000` | Another program, or another copy of the backend, uses that port. |
-| A combat does not show up | Whether Avrae pinned its message, what `/setup` says in that channel, and whether Message Content Intent is on. |
+| A combat does not show up | Whether it was started with `!start` instead of `!init begin`, and whether `/setup` says that the bot can't see that channel. |
 
 ## Settings
 
@@ -133,3 +143,7 @@ Put a `.env` file in `build/backend` first, or set the environment variables ano
 Online, the extension needs an `https` address, with a proxy in front of the backend that also passes on WebSockets. People then install `https://your-domain/manifest.json`.
 
 At every push to `main`, [a GitHub workflow](.github/workflows/main.yml) builds both parts and puts the result, with `package.json`, in the `output` branch. It does not start anything on a server.
+
+## Questions and support
+
+Join the [Discord server](https://discord.gg/YS7BfGGzDv) for questions, ideas and bugs. It is the server of Bestiary Builder, and Initiative Leap has its own channel there.

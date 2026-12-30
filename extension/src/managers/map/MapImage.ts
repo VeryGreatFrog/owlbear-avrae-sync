@@ -8,10 +8,10 @@ import { isImage } from "@owlbear-rodeo/sdk";
 import { isMarker } from "../markers/Markers";
 import { createCanvas, drawGrid, drawItem, drawTokenName, getImageCorners } from "./MapCanvas";
 import { checkFog, createFogCheck, drawFog, readFog } from "./MapFog";
-import { getCloseUp, getFrame, getSurroundings, intersect, isEmpty } from "./MapFrames";
+import { getCloseUp, getFrame, intersect, isEmpty } from "./MapFrames";
 import { loadImages } from "./MapLoading";
 import { getBox, getCorners, getMapPoints } from "./MapOutlines";
-import { MapUnavailableError, TokenNotVisibleError } from "./MapScene";
+import { MapUnavailableError } from "./MapScene";
 
 // The layers below the fog, from bottom to top. Everything above the fog is left out.
 const layers: Layer[] = ["MAP", "GRID", "DRAWING", "PROP", "MOUNT", "CHARACTER", "ATTACHMENT", "NOTE", "TEXT"];
@@ -33,7 +33,6 @@ export const isVisible = (item: Item, items: Map<string, Item>) => {
 };
 
 export interface MapPictures {
-	/** The whole map, or the area around one character when the scene has one to center on */
 	whole: HTMLCanvasElement;
 	/** Only when the tokens are hard to see in the whole map, and are close enough together */
 	closeUp?: HTMLCanvasElement;
@@ -93,8 +92,8 @@ const getVisibleArea = (visible: Item[], { reveals }: ReturnType<typeof readFog>
 };
 
 /** Draw the scene as a player sees it. Throws a MapUnavailableError when that can not be done safely. */
-export const drawMap = async (scene: MapScene, withCloseUp = false): Promise<MapPictures> => {
-	const { items, grid, centerIds } = scene;
+export const drawMap = async (scene: MapScene, withCloseUp: boolean): Promise<MapPictures> => {
+	const { items, grid } = scene;
 	checkFog(scene);
 	const parts = readFog(scene);
 
@@ -139,15 +138,6 @@ export const drawMap = async (scene: MapScene, withCloseUp = false): Promise<Map
 		context.drawImage(fogCanvas, 0, 0);
 		return canvas;
 	};
-
-	if (centerIds) {
-		// Only look at tokens which are not in the fog, as the picture would tell where the others are
-		const center = characters.find(item => centerIds.has(item.id));
-		if (!center)
-			throw new TokenNotVisibleError("Players can't see this token.");
-		const surroundings = getSurroundings(getTokenBox(center), view, grid.dpi);
-		return { whole: drawFrame(getFrame(surroundings, grid.dpi)), distances, positions };
-	}
 
 	const whole = drawFrame(wholeFrame, wholeFog);
 	const combatants = characters.filter(item => scene.combatantIds.has(item.id));
