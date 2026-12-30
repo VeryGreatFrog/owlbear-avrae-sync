@@ -2,6 +2,7 @@ import type { Image, Item } from "@owlbear-rodeo/sdk";
 import type { CombatantData } from "../../types";
 import type { MarkerKind } from "./Markers";
 import OBR from "@owlbear-rodeo/sdk";
+import { getHealthDisplay } from "../combat/MonsterHealth";
 import { buildArmorClassToken } from "./ArmorClassMarker";
 import { buildConditionTokens } from "./ConditionMarkers";
 import { buildCurrentTurnToken } from "./CurrentTurnMarker";
@@ -43,16 +44,17 @@ export const updateMarkers = async (item: Image, combatant: CombatantData, cache
 	};
 
 	// The health is marked as outdated while Avrae does not show it
-	const isMarkChanged = isHidden !== cached?.isHidden;
-	if (isMarkChanged || hp !== cached?.hp || maxHp !== cached?.maxHp || thp !== cached?.thp) {
+	const style = { display: getHealthDisplay(combatant), isOutdated: isHidden };
+	const isStyleChanged = isHidden !== cached?.isHidden || combatant.isPlayer !== cached?.isPlayer;
+	if (isStyleChanged || hp !== cached?.hp || maxHp !== cached?.maxHp || thp !== cached?.thp) {
 		if (hp !== undefined || maxHp !== undefined || thp !== undefined)
-			replace("isHealth", buildHealthToken(item, boundingBox, [hp ?? 0, maxHp ?? 0, thp ?? 0], sceneDpi, isHidden));
+			replace("isHealth", buildHealthToken(item, boundingBox, [hp ?? 0, maxHp ?? 0, thp ?? 0], sceneDpi, style));
 		else if ([cached?.hp, cached?.maxHp, cached?.thp].some(Boolean))
 			remove("isHealth");
 	}
-	if (isMarkChanged || hpStatus !== cached?.hpStatus) {
+	if (isStyleChanged || hpStatus !== cached?.hpStatus) {
 		if (hpStatus !== undefined)
-			replace("isHealthStatus", buildHealthStatusToken(item, boundingBox, name, hpStatus, sceneDpi, isHidden));
+			replace("isHealthStatus", buildHealthStatusToken(item, boundingBox, name, hpStatus, sceneDpi, style));
 		else if (cached?.hpStatus !== undefined && cached.hpStatus !== "")
 			remove("isHealthStatus");
 	}

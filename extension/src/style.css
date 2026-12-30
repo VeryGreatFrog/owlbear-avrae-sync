@@ -156,6 +156,42 @@ input[type="radio"] {
 	accent-color: var(--accent);
 }
 
+/* A checkbox which turns something on or off right away */
+input[role="switch"] {
+	appearance: none;
+	width: 1.875rem;
+	height: 1.125rem;
+	padding: 0;
+	border-radius: 1rem;
+	cursor: pointer;
+	transition:
+		background-color 0.12s,
+		border-color 0.12s;
+
+	&::before {
+		content: "";
+		display: block;
+		width: 0.75rem;
+		height: 0.75rem;
+		margin: 0.125rem;
+		border-radius: 50%;
+		background-color: var(--muted);
+		transition:
+			transform 0.12s,
+			background-color 0.12s;
+	}
+
+	&:checked {
+		border-color: var(--accent);
+		background-color: var(--accent);
+	}
+
+	&:checked::before {
+		background-color: var(--background);
+		transform: translateX(0.75rem);
+	}
+}
+
 select {
 	appearance: none;
 	padding: 0 1.75rem 0 0.5rem;

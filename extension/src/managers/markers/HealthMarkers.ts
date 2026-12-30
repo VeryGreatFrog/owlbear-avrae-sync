@@ -1,6 +1,7 @@
 /* Draws the health of a combatant on its token: a bar, a skull on dead creatures and a heart on player characters at 0 HP */
 import type { BoundingBox, Image, Item, Metadata, PathCommand } from "@owlbear-rodeo/sdk";
 import type { CombatantData } from "../../types";
+import type { HealthDisplay } from "../ChannelConnection";
 import { buildPath } from "@owlbear-rodeo/sdk";
 import { getTokenSize } from "../tokens/Tokens";
 import { attachMarker, buildMarkerText, centerText, getBarBox, getCenter } from "./MarkerBuilding";
@@ -10,7 +11,7 @@ import { heartbeatCommands, heartCommands, roundedRect, skullCommands, teethComm
 interface HealthBar {
 	/** What the bar shows, used for the name of its items */
 	name: string;
-	/** The text on the bar */
+	/** The text on the bar, which can be empty */
 	label: string;
 	color: string;
 	/** Which part of the bar is filled, from 0 to 1 */
@@ -56,19 +57,34 @@ const buildBar = (item: Image, boundingBox: BoundingBox, sceneDpi: number, { nam
 			.build());
 	}
 
+	if (label === "")
+		return parts;
 	const text = centerText(label, { width, height }, { fontSize: height * 0.85, strokeWidth: sceneDpi * 0.008 });
 	return [...parts, buildMarkerText(item, background.id, position, text, metadata).build()];
 };
 
-export const buildHealthToken = (item: Image, boundingBox: BoundingBox, [hp, maxHp, tempHp]: [number, number, number], sceneDpi: number, isOutdated = false) =>
-	buildBar(item, boundingBox, sceneDpi, {
-		name: "Healthbar",
-		label: `${hp}/${maxHp}${tempHp ? ` + ${tempHp}` : ""}${isOutdated ? " ?" : ""}`,
-		color: "#db2525",
-		// Always show a bit of health, also when a combatant is down
-		fraction: maxHp > 0 ? Math.max(0.02, hp / maxHp) : 0,
-		metadata: createMarker("isHealth")
-	});
+/** What it says on the bar. Someone who may not know the health can still see that it is outdated. */
+const getLabel = (health: string, display: HealthDisplay, isOutdated: boolean) =>
+	[...display === "words" ? [health] : [], ...isOutdated ? ["?"] : []].join(" ");
+
+/** How to draw the health of a combatant */
+interface HealthStyle {
+	display: HealthDisplay;
+	/** Whether Avrae does not show the health now, so that this is the last known one */
+	isOutdated?: boolean;
+}
+
+export const buildHealthToken = (item: Image, boundingBox: BoundingBox, [hp, maxHp, tempHp]: [number, number, number], sceneDpi: number, { display, isOutdated = false }: HealthStyle) =>
+	display === "none"
+		? []
+		: buildBar(item, boundingBox, sceneDpi, {
+				name: "Healthbar",
+				label: getLabel(`${hp}/${maxHp}${tempHp ? ` + ${tempHp}` : ""}`, display, isOutdated),
+				color: "#db2525",
+				// Always show a bit of health, also when a combatant is down
+				fraction: maxHp > 0 ? Math.max(0.02, hp / maxHp) : 0,
+				metadata: createMarker("isHealth")
+			});
 
 // Avrae does not share the exact health of these combatants, so each status has a fixed length
 const healthStatuses: Record<string, { color: string; fraction: number }> = {
@@ -159,14 +175,15 @@ export const buildDownedMarker = (item: Image, boundingBox: BoundingBox, sceneDp
 		lines: heartbeatCommands
 	});
 
-/** Avrae only shows a status instead of numbers for private combatants, which are the creatures of the DM */
-export const buildHealthStatusToken = (item: Image, boundingBox: BoundingBox, combatantName: string, hpStatus: string, sceneDpi: number, isOutdated = false): Item[] => {
-	const metadata = createMarker("isHealthStatus");
-	const bar = buildBar(item, boundingBox, sceneDpi, {
-		name: `${hpStatus} Bar`,
-		label: `${hpStatus}${isOutdated ? " ?" : ""}`,
-		...(healthStatuses[hpStatus] ?? { color: "black", fraction: 0 }),
-		metadata
-	});
+/** Avrae only shows a status instead of numbers for private combatants, which are the creatures of the DM. A dead one always gets a skull. */
+export const buildHealthStatusToken = (item: Image, boundingBox: BoundingBox, combatantName: string, hpStatus: string, sceneDpi: number, { display, isOutdated = false }: HealthStyle): Item[] => {
+	const bar = display === "none"
+		? []
+		: buildBar(item, boundingBox, sceneDpi, {
+				name: "Healthbar",
+				label: getLabel(hpStatus, display, isOutdated),
+				...(healthStatuses[hpStatus] ?? { color: "black", fraction: 0 }),
+				metadata: createMarker("isHealthStatus")
+			});
 	return isDead(hpStatus) ? [...buildDeadMarker(item, boundingBox, combatantName, sceneDpi), ...bar] : bar;
 };

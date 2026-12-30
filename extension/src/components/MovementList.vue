@@ -19,7 +19,7 @@ const getUndoTitle = (index: number, count: number) => index === count - 1
 				<IconUndo /> Undo all
 			</button>
 			<label v-if="isGM" title="Show how far the current token has moved, for everyone in this room">
-				<input type="checkbox" :checked="room.tracksMovement" @change="room.setMovementTracking(($event.target as HTMLInputElement).checked)">
+				<input type="checkbox" role="switch" :checked="room.tracksMovement" @change="room.setMovementTracking(($event.target as HTMLInputElement).checked)">
 				Track in this room
 			</label>
 		</div>

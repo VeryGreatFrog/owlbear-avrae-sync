@@ -58,6 +58,7 @@ Nothing is sent back to Avrae.
 | `managers/Reports.ts` | Tells the backend which room this is and what failed |
 | `managers/ChannelConnection.ts` | The Discord server and channel that the room is connected to |
 | `managers/combat/TokenManager.ts` | Keeps the tokens up to date |
+| `managers/combat/MonsterHealth.ts` | Decides whose health players see. The tokens, the list of players and so the map in Discord all follow it. |
 | `managers/combat/Drawer.ts` | Decides whose extension draws on the tokens |
 | `managers/markers/TokenMarkers.ts` | Decides which markers on a token have to change |
 | The other files in `managers/markers/` | Drawing those markers |
@@ -124,7 +125,7 @@ In Owlbear and the browser:
 
 | Place | What is in it |
 | --- | --- |
-| The room | The connected server and channel, name links, whether movement is shown, and the address of the room |
+| The room | The connected server and channel, name links, whether movement is shown, what players see of the health of monsters, and the address of the room |
 | The scene | Which combat its tokens show with who already got a skull, and the moves of the current turn |
 | The items in a scene | Which markers belong to this extension, and the last move that was taken back |
 | The browser of the GM | The token and choices for the map in Discord, and the images for new tokens |

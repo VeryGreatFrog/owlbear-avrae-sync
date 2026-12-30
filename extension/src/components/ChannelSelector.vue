@@ -151,7 +151,7 @@ const connection = computed(() => {
 			help: "The initiative below is live, but players can't update the tokens in this room."
 		} as const;
 	}
-	return { type: "live", icon: IconLive, title: "Live: following this combat", help: undefined } as const;
+	return { type: "live", icon: IconLive, title: `Following combat in ${connectedName.value}`, help: undefined } as const;
 });
 </script>
 

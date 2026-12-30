@@ -5,8 +5,14 @@ import { getPluginId, isPlainObject, isPlayerGM } from "../helper";
 
 const metadataKey = getPluginId("roomSettings");
 const movementKey = getPluginId("tracksMovement");
+const monsterHealthKey = getPluginId("monsterHealth");
 
-/** What this room is connected to, which only a GM can change */
+/** What is shown of someone's health: the bar with the words or numbers of Avrae, only the bar, or nothing */
+export type HealthDisplay = "words" | "bar" | "none";
+
+const parseHealthDisplay = (value: unknown): HealthDisplay => value === "bar" || value === "none" ? value : "words";
+
+/** The settings of this room, which only a GM can change */
 export default reactive({
 	/** The ID of the Discord channel or thread, or empty without one */
 	channelId: "",
@@ -16,6 +22,8 @@ export default reactive({
 	lastUpdateMs: 0,
 	/** Whether the moves of the current turn are shown, which is on until a GM turns it off */
 	tracksMovement: true,
+	/** What players see of the health of monsters */
+	monsterHealth: parseHealthDisplay(undefined),
 
 	async setChannel(id: string) {
 		if (!await isPlayerGM())
@@ -41,6 +49,13 @@ export default reactive({
 		this.tracksMovement = isOn;
 	},
 
+	async setMonsterHealth(display: HealthDisplay) {
+		if (!await isPlayerGM())
+			return;
+		await OBR.room.setMetadata({ [monsterHealthKey]: display });
+		this.monsterHealth = display;
+	},
+
 	async init() {
 		const load = (metadata: Metadata) => {
 			const settings = metadata[metadataKey];
@@ -48,6 +63,7 @@ export default reactive({
 			this.channelId = typeof channelId === "string" ? channelId : "";
 			this.guildId = typeof guildId === "string" ? guildId : "";
 			this.tracksMovement = metadata[movementKey] !== false;
+			this.monsterHealth = parseHealthDisplay(metadata[monsterHealthKey]);
 		};
 		load(await OBR.room.getMetadata());
 		// Follow the changes of a GM in everyone's extension

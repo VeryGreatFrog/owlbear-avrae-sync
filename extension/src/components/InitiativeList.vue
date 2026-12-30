@@ -3,15 +3,21 @@ import type { CombatantData } from "../types";
 import { computed } from "vue";
 import IconMissing from "~icons/lucide/map-pin-off";
 import { showCombatant } from "../managers/combat/CurrentTurn";
+import { getHealthDisplay } from "../managers/combat/MonsterHealth";
 import tokenManager from "../managers/combat/TokenManager";
+import { isDead } from "../managers/markers/HealthMarkers";
 import { missingNames } from "../managers/tokens/MissingTokens";
 import { useIsGM } from "../useIsGM";
 
 const isGM = useIsGM();
 
-const getHealth = ({ hp, maxHp, thp, hpStatus, groupSize }: CombatantData) => {
+const getHealth = (combatant: CombatantData) => {
+	const { hp, maxHp, thp, hpStatus, groupSize } = combatant;
 	if (groupSize !== undefined)
 		return `${groupSize} combatants`;
+	// The words would tell more than a bar without them. Who is dead can always be seen by the skull.
+	if (!isGM.value && getHealthDisplay(combatant) !== "words" && !isDead(hpStatus))
+		return "";
 	if (maxHp !== undefined)
 		return `${hp ?? 0}/${maxHp}${(thp ?? 0) === 0 ? "" : ` +${thp}`} HP`;
 	return hpStatus === "None" ? "" : hpStatus;
