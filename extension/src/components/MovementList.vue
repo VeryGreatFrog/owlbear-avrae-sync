@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import IconUndo from "~icons/lucide/undo-2";
+import room from "../managers/ChannelConnection";
 import movement, { undoAllMoves, undoFrom, undoLastMoves } from "../managers/Movement";
+import { useIsGM } from "../useIsGM";
+
+const isGM = useIsGM();
 
 const getUndoTitle = (index: number, count: number) => index === count - 1
 	? "Undo this move"
@@ -8,12 +12,16 @@ const getUndoTitle = (index: number, count: number) => index === count - 1
 </script>
 
 <template>
-	<section v-if="movement.undoable.length > 0" class="movement">
+	<section v-if="isGM || movement.undoable.length > 0" class="movement">
 		<div class="title">
 			<h2>Movement</h2>
 			<button v-if="movement.undoable.length > 1" type="button" class="quiet" @click="undoAllMoves()">
 				<IconUndo /> Undo all
 			</button>
+			<label v-if="isGM" title="Show how far the current token has moved, for everyone in this room">
+				<input type="checkbox" :checked="room.tracksMovement" @change="room.setMovementTracking(($event.target as HTMLInputElement).checked)">
+				Track in this room
+			</label>
 		</div>
 		<div v-for="{ id, name, distances, total } in movement.undoable" :key="id" class="token">
 			<span class="name">{{ name }}</span>
@@ -43,12 +51,30 @@ const getUndoTitle = (index: number, count: number) => index === count - 1
 .title {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	gap: 0.5rem;
+
+	h2 {
+		margin-right: auto;
+	}
 
 	button {
 		height: 1.375rem;
-		margin-right: -0.625rem;
 	}
+}
+
+label {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	font-size: 0.8125rem;
+	cursor: pointer;
+}
+
+input {
+	width: 1rem;
+	height: 1rem;
+	margin: 0;
+	accent-color: var(--accent);
 }
 
 .token {

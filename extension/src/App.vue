@@ -7,6 +7,7 @@ import IconResync from "~icons/lucide/refresh-cw";
 import ChannelSelector from "./components/ChannelSelector.vue";
 import InitiativeList from "./components/InitiativeList.vue";
 import MapInDiscord from "./components/MapInDiscord.vue";
+import MissingTokens from "./components/MissingTokens.vue";
 import MovementList from "./components/MovementList.vue";
 import NameLinks from "./components/NameLinks.vue";
 import ShortenedNotice from "./components/ShortenedNotice.vue";
@@ -50,6 +51,7 @@ const clear = async (stop = false) => {
 		</section>
 		<MovementList />
 		<InitiativeList />
+		<MissingTokens />
 		<NameLinks />
 		<MapInDiscord v-if="isGM" />
 	</main>

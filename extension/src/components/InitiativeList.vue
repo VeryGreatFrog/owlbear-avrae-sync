@@ -22,7 +22,7 @@ const getEffects = ({ conditions }: CombatantData) =>
 	conditions?.split(", ").filter(effect => effect !== "" && !/^ac -?\d+$/.test(effect)).join(", ");
 
 const getTitle = (name: string) => missingNames.value.has(name)
-	? `No token in this scene matches ${name}. Check the names, or link one under Name Links.`
+	? `No token in this scene matches ${name}. Check the names, link one under Name Links, or place one under Missing Tokens.`
 	: `Show ${name} on the map`;
 
 // The same lines as in Avrae's message, in the same order. The members of a group which it shows as one line are left out.

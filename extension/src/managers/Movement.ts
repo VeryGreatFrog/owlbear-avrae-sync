@@ -42,11 +42,11 @@ const movement = reactive({
 
 export default movement;
 
-/** Which turn it is as text, or empty without one. Members can leave a group during its turn, so that goes by the name of the group. */
+/** Which turn it is as text, or empty without one or when movement is not tracked in this room. Members can leave a group during its turn, so that goes by the name of the group. */
 const getTurn = () => {
 	const { combatants, combatStatus, round } = tokenManager;
 	const names = Object.values(combatants).filter(({ isCurrentTurn }) => isCurrentTurn).map(({ name, group }) => group ?? name);
-	return combatStatus === "active" && names.length > 0 ? JSON.stringify([room.channelId, round, ...new Set(names)]) : "";
+	return room.tracksMovement && combatStatus === "active" && names.length > 0 ? JSON.stringify([room.channelId, round, ...new Set(names)]) : "";
 };
 
 const isCurrentToken = (token: Image) => {
@@ -88,7 +88,8 @@ const readMoves = async (items: Item[], isGM: boolean) => {
 	const tokens = getCurrentTokens(items);
 	const current = updatePaths(saved, turn, tokens);
 	// Without a turn it can also be an outage or an unpinned message, after which the same turn goes on
-	const canSave = turn !== "" || (tokenManager.combatStatus === "ended" && saved.turn !== "");
+	const isOver = tokenManager.combatStatus === "ended" || !room.tracksMovement;
+	const canSave = turn !== "" || (isOver && saved.turn !== "");
 	if (isGM && canSave && JSON.stringify(current) !== JSON.stringify(saved))
 		await OBR.scene.setMetadata(createPathsMetadata(current));
 
@@ -237,7 +238,7 @@ export const initMovement = () => {
 			.catch(error => console.error("Could not change the menu of the tokens", error));
 	});
 	// Every fetch gives new combatants, also when only the turn changed
-	watch(() => [tokenManager.combatants, tokenManager.combatStatus, nameLinks.links], () => void queueUpdate());
+	watch(() => [tokenManager.combatants, tokenManager.combatStatus, nameLinks.links, room.tracksMovement], () => void queueUpdate());
 	OBR.scene.onReadyChange(() => void queueUpdate());
 	OBR.scene.items.onChange(queueUpdateSoon);
 	OBR.scene.onMetadataChange(queueUpdateSoon);

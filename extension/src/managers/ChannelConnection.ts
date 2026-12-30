@@ -4,6 +4,7 @@ import { reactive } from "vue";
 import { getPluginId, isPlainObject, isPlayerGM } from "../helper";
 
 const metadataKey = getPluginId("roomSettings");
+const movementKey = getPluginId("tracksMovement");
 
 /** What this room is connected to, which only a GM can change */
 export default reactive({
@@ -13,6 +14,8 @@ export default reactive({
 	guildId: "",
 	/** When the last update was received, as a unix timestamp */
 	lastUpdateMs: 0,
+	/** Whether the moves of the current turn are shown, which is on until a GM turns it off */
+	tracksMovement: true,
 
 	async setChannel(id: string) {
 		if (!await isPlayerGM())
@@ -30,12 +33,20 @@ export default reactive({
 		await OBR.room.setMetadata({ [metadataKey]: { guildId: id, channelId: "" } });
 	},
 
+	async setMovementTracking(isOn: boolean) {
+		if (!await isPlayerGM())
+			return;
+		this.tracksMovement = isOn;
+		await OBR.room.setMetadata({ [movementKey]: isOn });
+	},
+
 	async init() {
 		const load = (metadata: Metadata) => {
 			const settings = metadata[metadataKey];
 			const { channelId, guildId } = isPlainObject(settings) ? settings : {};
 			this.channelId = typeof channelId === "string" ? channelId : "";
 			this.guildId = typeof guildId === "string" ? guildId : "";
+			this.tracksMovement = metadata[movementKey] !== false;
 		};
 		load(await OBR.room.getMetadata());
 		// Follow the changes of a GM in everyone's extension
