@@ -1,14 +1,16 @@
 import type { Client } from "discord.js";
-import type { Request, Response } from "express";
+import type { Request } from "express";
 import type { PictureRequest } from "./mapCommands.js";
 import type { Turn } from "./mapMessages.js";
+import type { Pictures } from "./mapUpload.js";
 import { Buffer } from "node:buffer";
 import { DiscordAPIError, MessageFlags, RESTJSONErrorCodes } from "discord.js";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
-import { getActiveTurn, onTurn } from "../database/api.js";
+import { getActiveTurn, onTurn } from "../database/combats.js";
 import { collections } from "../database/database.js";
 import { getModes, isLinked, redeemCode, removeLink } from "../database/mapLinks.js";
+import { createQueue, isRecord } from "../helper.js";
 import { app } from "./app.js";
 import { requests } from "./mapCommands.js";
 import { buildMessage, describeDistances, describeLinks, describeTurn, noTab, toPlain } from "./mapMessages.js";
@@ -47,19 +49,18 @@ const checkTurn = async (client: Client, channelId: string, turnMs: number) => {
 };
 
 // Turns can follow each other quickly, so their checks have to wait for each other to say it only once
-let checkQueue: Promise<void> = Promise.resolve();
+const checkQueue = createQueue();
 
 const queueCheck = (client: Client, channelId: string) => {
 	const turnMs = Date.now();
 	setTimeout(() => {
-		checkQueue = checkQueue
-			.then(async () => checkTurn(client, channelId, turnMs))
+		checkQueue(async () => checkTurn(client, channelId, turnMs))
 			.catch(error => console.error("Could not check if the map was posted: ", error));
 	}, noticeDelayMs);
 };
 
 /** Answer the command of someone who asked for the map. Returns whether Discord accepted it. */
-const answerRequest = async ({ interaction, channelId, character }: PictureRequest, turn: Turn, token: string, pictures: Buffer[], lines: string[]) => {
+const answerRequest = async ({ interaction, channelId, character }: PictureRequest, turn: Turn, token: string, pictures: Pictures, lines: string[]) => {
 	try {
 		const links = await describeLinks(channelId, turn, token);
 		const { id } = await interaction.editReply(buildMessage(pictures, [...lines, ...links].join("\n")));
@@ -73,58 +74,70 @@ const answerRequest = async ({ interaction, channelId, character }: PictureReque
 	}
 };
 
-const handlePicture = async (client: Client, req: Request<{ channelId: string }>, res: Response) => {
-	const { channelId } = req.params;
-	const token = getToken(req);
-	const upload = Buffer.isBuffer(req.body) ? await readUpload(req) : undefined;
-	if (!upload) {
-		res.status(400).json({ error: "invalid" });
-		return;
-	}
-	const turn = await getActiveTurn(channelId);
-	if (!turn) {
-		res.status(409).json({ error: "noCombat" });
-		return;
-	}
+/** Everything a picture needs before it can be shown in Discord */
+interface Post {
+	channelId: string;
+	token: string;
+	turn: Turn;
+	pictures: Pictures;
+	/** The text above the picture, without the links */
+	lines: string[];
+}
 
-	const { pictures, distances, requestId } = upload;
-	const lines = [describeTurn(turn), ...distances ? describeDistances(distances) : []];
-	if (requestId !== null) {
-		const request = typeof requestId === "string" ? requests.get(requestId) : undefined;
-		if (request?.channelId !== channelId || request.result) {
-			res.status(410).json({ error: "expired" });
-			return;
-		}
-		// Nobody else sees a personal map, so it does not replace the one in the channel
-		if (request.character === undefined)
-			lastPictures.set(channelId, Date.now());
-		else
-			lines.push(`-# Centered on ${toPlain(request.character)}, and only visible to you. For another one, use \`/map me\` with **character**.`);
-		// Set this before waiting for anything, as the request can end at any moment
-		request.result = answerRequest(request, turn, token, pictures, lines);
-		if (await request.result)
-			res.status(204).end();
-		else
-			res.status(502).json({ error: "discord" });
-		return;
-	}
+/** Why a picture was refused, which the extension explains to the GM */
+interface Refusal {
+	status: number;
+	error: "invalid" | "noCombat" | "expired" | "tooSoon" | "permissions" | "discord";
+}
 
-	if (isTooSoon(channelId)) {
-		res.status(429).json({ error: "tooSoon" });
-		return;
-	}
+/** Answer the command which this picture was made for */
+const handleRequested = async ({ channelId, token, turn, pictures, lines }: Post, requestId: unknown): Promise<Refusal | undefined> => {
+	const request = typeof requestId === "string" ? requests.get(requestId) : undefined;
+	if (request?.channelId !== channelId || request.result)
+		return { status: 410, error: "expired" };
+
+	const text = [...lines];
+	// Nobody else sees a personal map, so it does not replace the one in the channel
+	if (request.character === undefined)
+		lastPictures.set(channelId, Date.now());
+	else
+		text.push(`-# Centered on ${toPlain(request.character)}, and only visible to you. For another one, use \`/map me\` with **character**.`);
+	// Set this before waiting for anything, as the request can end at any moment
+	request.result = answerRequest(request, turn, token, pictures, text);
+	return await request.result ? undefined : { status: 502, error: "discord" };
+};
+
+/** Post a picture which nobody asked for in Discord, like after a turn */
+const handleUnrequested = async (client: Client, { channelId, token, pictures, lines }: Post): Promise<Refusal | undefined> => {
+	if (isTooSoon(channelId))
+		return { status: 429, error: "tooSoon" };
 	lastPictures.set(channelId, Date.now());
 
 	try {
 		await postPictures(client, channelId, pictures, [...lines, ...await describeLinks(channelId, undefined, token)].join("\n"));
-		res.status(204).end();
+		return undefined;
 	}
 	catch (error) {
 		console.error("Could not post the map picture: ", error);
 		const isForbidden = error instanceof DiscordAPIError
 			&& (error.code === RESTJSONErrorCodes.MissingPermissions || error.code === RESTJSONErrorCodes.MissingAccess);
-		res.status(isForbidden ? 403 : 502).json({ error: isForbidden ? "permissions" : "discord" });
+		return isForbidden ? { status: 403, error: "permissions" } : { status: 502, error: "discord" };
 	}
+};
+
+const handlePicture = async (client: Client, req: Request<{ channelId: string }>): Promise<Refusal | undefined> => {
+	const { channelId } = req.params;
+	const upload = Buffer.isBuffer(req.body) ? await readUpload(req) : undefined;
+	if (!upload)
+		return { status: 400, error: "invalid" };
+	const turn = await getActiveTurn(channelId);
+	if (!turn)
+		return { status: 409, error: "noCombat" };
+
+	const { pictures, distances, requestId } = upload;
+	const lines = [describeTurn(turn), ...distances ? describeDistances(distances) : []];
+	const post: Post = { channelId, token: getToken(req), turn, pictures, lines };
+	return requestId === null ? handleUnrequested(client, post) : handleRequested(post, requestId);
 };
 
 /** Has to be called after the middleware is loaded, as these routes need the body and the rate limits */
@@ -132,7 +145,8 @@ export const initMapPictures = (client: Client) => {
 	onTurn(channelId => queueCheck(client, channelId));
 
 	app.post("/api/map/link", rateLimit({ windowMs: 60_000, max: 10 }), async (req, res) => {
-		const { code, channelId } = req.body ?? {};
+		const body: unknown = req.body;
+		const { code, channelId } = isRecord(body) ? body : {};
 		if (typeof code !== "string" || typeof channelId !== "string") {
 			res.status(400).json({ error: "invalid" });
 			return;
@@ -156,6 +170,12 @@ export const initMapPictures = (client: Client) => {
 				res.status(401).json({ error: "unlinked" });
 		},
 		express.raw({ type: "multipart/form-data", limit: maxUploadSize }),
-		async (req, res) => handlePicture(client, req, res)
+		async (req, res) => {
+			const refusal = await handlePicture(client, req);
+			if (refusal)
+				res.status(refusal.status).json({ error: refusal.error });
+			else
+				res.status(204).end();
+		}
 	);
 };

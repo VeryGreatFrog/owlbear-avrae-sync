@@ -1,22 +1,40 @@
 import type { Server as HttpServer } from "node:http";
+import type { ClientToServerEvents, ServerToClientEvents } from "../contract.js";
 import { Server } from "socket.io";
-import { getChannels } from "../discord-bot/events/ready.js";
+import { getChannels } from "../discord-bot/channels.js";
 import { trackMapTab } from "./mapTabs.js";
+import { getOutage, onStatusChange } from "./status.js";
 
-let io: Server | undefined;
+type AppServer = Server<ClientToServerEvents, ServerToClientEvents>;
 
-export const initSocket = (server: HttpServer) => {
-	io = new Server(server);
-	io.on("connection", (socket) => {
+let io: AppServer | undefined;
+
+export const initSocket = (httpServer: HttpServer) => {
+	const server: AppServer = new Server(httpServer);
+	io = server;
+	// Tell the extension what is not working, and when it works again
+	onStatusChange(outage => server.emit("status", outage ?? "ok"));
+	server.on("connection", (socket) => {
 		console.info("Socket connected");
+		socket.emit("status", getOutage() ?? "ok");
 		trackMapTab(socket);
 
-		socket.on("getChannels", async (guildId, callback) => {
+		socket.on("getChannels", async (guildId: unknown, callback) => {
+			if (typeof guildId !== "string" || typeof callback !== "function")
+				return;
+			// Before the bot is connected, every server looks like one it is not in
+			const outage = getOutage();
+			if (outage !== undefined) {
+				callback({ status: "error", reason: outage });
+				return;
+			}
 			try {
-				callback({ status: "ok", data: await getChannels(guildId) });
+				const data = await getChannels(guildId);
+				callback(data ? { status: "ok", data } : { status: "error", reason: "unknownServer" });
 			}
 			catch (error) {
-				callback({ status: "error", error });
+				console.error(`Could not get the channels of server ${guildId}: `, error);
+				callback({ status: "error", reason: "unknown" });
 			}
 		});
 	});
@@ -29,5 +47,5 @@ export const getIO = () => {
 };
 
 export const broadcastInit = (channelId: string) => {
-	getIO().volatile.emit("initUpdate", channelId);
+	getIO().emit("initUpdate", channelId);
 };

@@ -3,20 +3,29 @@ import { createApp } from "vue";
 
 import App from "./App.vue";
 import room from "./managers/ChannelConnection.ts";
-import { initCopyTargets } from "./managers/CopyTargets.ts";
-import mapPicture from "./managers/MapPicture.ts";
-import { initMovement } from "./managers/Movement.ts";
-import tokenManager from "./managers/TokenManager.ts";
-import { initTokenPlacing } from "./managers/TokenPlacing.ts";
+import tokenManager from "./managers/combat/TokenManager.ts";
+import { reportFailure, startPart } from "./managers/Failures.ts";
+import mapPicture from "./managers/map/MapPicture.ts";
+import { initMovement } from "./managers/movement/Movement.ts";
+import { initCopyTargets } from "./managers/tokens/CopyTargets.ts";
+import { initTokenPlacing } from "./managers/tokens/TokenPlacing.ts";
 import "./style.css";
 import "./socket.ts";
 
 OBR.onReady(async () => {
-	await room.init();
-	await tokenManager.init();
-	await initCopyTargets();
-	initMovement();
-	initTokenPlacing();
-	mapPicture.init();
-	createApp(App).mount("#app");
+	await startPart("the connection of this room", async () => room.init());
+	await startPart("updating tokens", async () => tokenManager.init());
+	await startPart("copying targets", initCopyTargets);
+	await startPart("movement", initMovement);
+	await startPart("placing tokens", initTokenPlacing);
+	await startPart("the map in Discord", () => mapPicture.init());
+
+	const app = createApp(App);
+	// This also catches what goes wrong after a click on a button
+	app.config.errorHandler = reportFailure;
+	app.mount("#app");
 });
+
+// Owlbear never answers when this page is opened by itself, which would leave it empty
+if (!OBR.isAvailable)
+	document.querySelector("#app")!.textContent = "Initiative Leap is an extension for Owlbear Rodeo. Open it from a room there.";

@@ -11,12 +11,17 @@
 		"resolveJsonModule": true,
 		"types": ["node"],
 		"strict": true,
-		"noImplicitAny": true,
-		"noEmit": false,
+		"noFallthroughCasesInSwitch": true,
+		"noImplicitOverride": true,
+		"noImplicitReturns": true,
+		"noUncheckedIndexedAccess": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
 		"outDir": "../build/backend",
 		"sourceMap": false,
 		"esModuleInterop": true,
 		"forceConsistentCasingInFileNames": true,
+		"verbatimModuleSyntax": true,
 		"skipLibCheck": true
 	}
 }

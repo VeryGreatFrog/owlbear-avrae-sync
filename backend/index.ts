@@ -4,22 +4,22 @@ import path from "node:path";
 import dotenv from "dotenv";
 import express from "express";
 import { app } from "./src/app/app.js";
+import { initInitiative } from "./src/app/initiative.js";
 import { initMapPictures } from "./src/app/mapPictures.js";
+import { handleError, requireDatabase } from "./src/app/middleware.js";
 import { initSocket } from "./src/app/socket.js";
-import { initApi } from "./src/database/api.js";
-import { loadMessageCache, startDatabase } from "./src/database/database.js";
+import { startDatabase } from "./src/database/database.js";
 import client from "./src/discord-bot/client.js";
-import "./src/app/middleware.js";
+import { login } from "./src/discord-bot/connection.js";
 import "./src/discord-bot/deploy-commands.js";
 
 dotenv.config();
 const port = process.env.PORT ?? "3000";
 const frontendPath = path.resolve(process.env.frontendPath ?? "../extension");
 
-await startDatabase();
-
 app.set("trust proxy", "loopback");
-initApi();
+app.use("/api", requireDatabase);
+initInitiative();
 initMapPictures(client);
 app.use("/api", (_req, res) => {
 	res.status(404).json({ error: "Not found" });
@@ -30,17 +30,19 @@ app.use("/", express.static(frontendPath));
 app.get("/{*splat}", (_req, res) => {
 	res.send(fs.readFileSync(path.join(frontendPath, "index.html"), { encoding: "utf-8" }));
 });
+// Only catches the errors of what was added before it
+app.use(handleError);
 
 const httpServer = http.createServer(app);
+httpServer.on("error", (error) => {
+	console.error(`API: Could not listen to port ${port}. Another program, or another copy of the backend, may be using it. `, error);
+	process.exit(1);
+});
 httpServer.listen(Number.parseInt(port), () => {
 	console.info(`API: Server listening to port ${port}`);
 });
 initSocket(httpServer);
 
-await client.login(process.env.DISCORD_BOT_TOKEN!).catch(() => console.error("Failed to connect to discord bot"));
-console.info(`Ready! Logged in as ${client.user?.tag}`);
-
-// Has to wait for the bot, as it needs to know which messages to follow
-await loadMessageCache();
-
-console.info("\x1B[32m%s\x1B[0m", "APP: Fully initialized.");
+// The server is up before these are, so that the extension can tell what it is waiting for
+await startDatabase();
+await login();

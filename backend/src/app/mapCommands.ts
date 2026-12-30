@@ -1,9 +1,10 @@
 import type { AutocompleteInteraction, ChatInputCommandInteraction } from "discord.js";
-import type { Socket } from "socket.io";
+import type { MapOutcome } from "../contract.js";
 import type { Failure } from "./mapMessages.js";
+import type { Tab } from "./mapTabs.js";
 import { randomUUID } from "node:crypto";
 import { MessageFlags } from "discord.js";
-import { getActiveTurn } from "../database/api.js";
+import { getActiveTurn } from "../database/combats.js";
 import { findCharacter, normalizeName, saveCharacter } from "../database/mapCharacters.js";
 import { getModes } from "../database/mapLinks.js";
 import { describeFailure, describeLinks, describeTurn, findObstacle, toPlain } from "./mapMessages.js";
@@ -30,13 +31,13 @@ export interface PictureRequest {
 export const requests = new Map<string, PictureRequest>();
 
 /** Ask one tab for a picture, which it uploads with the ID of the request */
-const askTab = async (tab: Socket, request: PictureRequest): Promise<"posted" | Failure> => {
+const askTab = async (tab: Tab, request: PictureRequest): Promise<"posted" | Failure> => {
 	const requestId = randomUUID();
 	const { channelId, character } = request;
 	requests.set(requestId, request);
 	let outcome: Failure = "failed";
 	try {
-		const answer = await tab.timeout(requestTimeoutMs).emitWithAck("drawMap", { channelId, requestId, character });
+		const answer: MapOutcome | undefined = await tab.timeout(requestTimeoutMs).emitWithAck("drawMap", { channelId, requestId, character });
 		if (character !== undefined && answer === "notVisible")
 			outcome = "notVisible";
 	}

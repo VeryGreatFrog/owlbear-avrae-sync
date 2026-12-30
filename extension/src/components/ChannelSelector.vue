@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import IconConfirm from "~icons/lucide/check";
 import IconWaiting from "~icons/lucide/hourglass";
 import IconChannel from "~icons/lucide/message-square";
@@ -8,55 +8,24 @@ import IconLive from "~icons/lucide/radio";
 import IconServer from "~icons/lucide/server";
 import IconDisconnected from "~icons/lucide/unplug";
 import room from "../managers/ChannelConnection";
-import tokenManager from "../managers/TokenManager";
-import { socket } from "../socket";
-import { useHasGM } from "../useHasGM";
+import drawer from "../managers/combat/Drawer";
+import tokenManager from "../managers/combat/TokenManager";
+import { server } from "../socket";
+import { useGuild } from "../useGuild";
 import { useIsGM } from "../useIsGM";
 
-/** What the backend knows about a server, see backend/src/discord-bot/events/ready.ts */
-interface GuildData {
-	metadata: {
-		guildName: string;
-	};
-	/** The names of the channels with a combat, by category name and channel ID */
-	channels: Record<string, Record<string, string>>;
-	/** The names of the channels in which the last combat ended, by channel ID */
-	endedChannels?: Record<string, string>;
-}
-
 const isGM = useIsGM();
-const hasOtherGM = useHasGM();
+const { guildData, guildProblem, isBlocked, setGuild } = useGuild();
 
 // What is in the input, which is only saved in the room once it is confirmed
 const guildId = ref(room.guildId);
-const guildData = ref<GuildData>();
-const isLoadingGuild = ref(false);
 const isEditingGuild = ref(false);
 const isEditingChannel = ref(false);
-// Whether the backend can be reached at all
-const isOnline = ref(true);
 
-const loadGuild = () => {
-	isEditingGuild.value = false;
-	if (room.guildId === "") {
-		guildData.value = undefined;
-		isLoadingGuild.value = false;
-		return;
-	}
-	isLoadingGuild.value = true;
-	socket.emit("getChannels", room.guildId, (response: { data?: GuildData }) => {
-		// Stay connected to a channel without a combat, so that its next combat is picked up
-		guildData.value = response.data;
-		isLoadingGuild.value = false;
-	});
-};
 const saveGuild = async () => {
 	isEditingGuild.value = false;
-	guildData.value = undefined;
-	await room.setGuild(guildId.value);
-	loadGuild();
+	await setGuild(guildId.value);
 };
-loadGuild();
 
 watch(guildId, saveGuild);
 // Another GM can change the server as well
@@ -73,31 +42,6 @@ const onSelectChannel = async (event: Event) => {
 	isEditingChannel.value = false;
 };
 
-const onConnect = () => {
-	isOnline.value = true;
-	// An answer which was under way when the connection was lost never arrives
-	loadGuild();
-};
-const onOffline = () => {
-	isOnline.value = false;
-};
-const onUpdateGuild = (id: string) => {
-	if (id === room.guildId)
-		loadGuild();
-};
-onMounted(() => {
-	socket.on("connect", onConnect);
-	socket.on("disconnect", onOffline);
-	socket.on("connect_error", onOffline);
-	socket.on("updateGuild", onUpdateGuild);
-});
-onUnmounted(() => {
-	socket.off("connect", onConnect);
-	socket.off("disconnect", onOffline);
-	socket.off("connect_error", onOffline);
-	socket.off("updateGuild", onUpdateGuild);
-});
-
 const hasCombats = computed(() => Object.keys(guildData.value?.channels ?? {}).length > 0);
 
 /** The name of the connected channel, when it has a combat */
@@ -112,8 +56,12 @@ const waitingName = computed(() => {
 
 /** What is missing before the tokens can follow a combat, if anything */
 const problem = computed(() => {
-	if (!isOnline.value)
+	if (!server.isOnline)
 		return { type: "offline", title: "Can't reach Initiative Leap", help: "Tokens don't update right now. Trying again..." } as const;
+	if (server.outage === "discord")
+		return { type: "offline", title: "Waiting for Discord", help: "The server is connecting to Discord. Tokens don't update until then." } as const;
+	if (server.outage === "database")
+		return { type: "offline", title: "Initiative Leap has an outage", help: "The server can't reach its database, so tokens don't update right now. It keeps trying." } as const;
 	if (room.guildId === "") {
 		return {
 			type: "server",
@@ -121,11 +69,31 @@ const problem = computed(() => {
 			help: isGM.value ? "Paste the ID of your Discord server to start." : "The GM has to connect a Discord server first."
 		} as const;
 	}
-	if (!guildData.value) {
+	if (guildProblem.value === "unknownServer") {
 		return {
 			type: "server",
 			title: "Server not found",
-			help: isGM.value ? "Check the ID, and that the sync bot has been added to that server." : "The GM has to check the server ID."
+			help: isGM.value ? "Check the ID, and that the Initiative Leap bot has been added to that server." : "The GM has to check the server ID."
+		} as const;
+	}
+	if (guildProblem.value !== undefined)
+		return { type: "offline", title: "Can't load this Discord server", help: "Trying again..." } as const;
+	if (isBlocked.value) {
+		return {
+			type: "access",
+			title: "No access to this channel",
+			help: isGM.value
+				? "The Initiative Leap bot can't read it, so tokens don't update. Type /setup there to see which permissions are missing."
+				: "The Initiative Leap bot can't read it. The GM has to check its permissions in Discord."
+		} as const;
+	}
+	if (tokenManager.problem === "load")
+		return { type: "offline", title: "Can't load the initiative", help: "Tokens may be out of date. Trying again..." } as const;
+	if (tokenManager.problem === "draw") {
+		return {
+			type: "draw",
+			title: "Some tokens could not be updated",
+			help: "Owlbear did not accept a change. Press Force a resync to draw everything again."
 		} as const;
 	}
 	if (room.channelId !== "")
@@ -154,13 +122,13 @@ const connection = computed(() => {
 	// The combat is known in Discord, but could not be fetched yet
 	if (tokenManager.combatStatus !== "active")
 		return { type: "waiting", icon: IconWaiting, title: "Loading the combat...", help: undefined } as const;
-	// Only the extension of a GM draws on the tokens
-	if (!isGM.value && !hasOtherGM.value) {
+	// Players only take over from the GM when this room allows it
+	if (!drawer.isAvailable) {
 		return {
 			type: "waiting",
 			icon: IconWaiting,
 			title: "Waiting for the GM",
-			help: "The initiative below is live, but tokens only update while the GM is in the room."
+			help: "The initiative below is live, but players can't update the tokens in this room."
 		} as const;
 	}
 	return { type: "live", icon: IconLive, title: "Live: following this combat", help: undefined } as const;
@@ -168,7 +136,7 @@ const connection = computed(() => {
 </script>
 
 <template>
-	<section v-if="!isLoadingGuild || !isOnline || guildData" class="connection" :class="problem ? 'disconnected' : connection.type">
+	<section v-if="problem || guildData" class="connection" :class="problem ? 'disconnected' : connection.type">
 		<div v-if="problem" class="status" role="status">
 			<h2><IconDisconnected /> {{ problem.title }}</h2>
 			<p>

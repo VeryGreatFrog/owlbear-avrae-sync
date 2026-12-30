@@ -1,17 +1,20 @@
 import type { Socket } from "socket.io";
+import type { ClientToServerEvents, MapMode, ServerToClientEvents } from "../contract.js";
 import { collections } from "../database/database.js";
 import { isLinked, saveTab } from "../database/mapLinks.js";
+import { createQueue, isRecord } from "../helper.js";
 
-/** When the map is posted: at every turn and move, only when someone asks for it, or not at all */
-export type MapMode = "automatic" | "request" | "off";
-const modes: unknown[] = ["automatic", "request", "off"] satisfies MapMode[];
+/** The connection with one open Owlbear tab */
+export type Tab = Socket<ClientToServerEvents, ServerToClientEvents>;
+
+const isMapMode = (value: unknown): value is MapMode => value === "automatic" || value === "request" || value === "off";
 
 // The open Owlbear tabs which can draw the map, by channel ID. The one which was opened last comes last.
-const tabs = new Map<string, Set<Socket>>();
+const tabs = new Map<string, Set<Tab>>();
 
 export const getTabs = (channelId: string) => [...tabs.get(channelId) ?? []].reverse();
 
-const removeTab = (socket: Socket) => {
+const removeTab = (socket: Tab) => {
 	for (const [channelId, sockets] of tabs) {
 		sockets.delete(socket);
 		if (sockets.size === 0)
@@ -20,15 +23,15 @@ const removeTab = (socket: Socket) => {
 };
 
 /** Let a tab tell for which channel it can draw the map. Without a valid token it is not counted. */
-export const trackMapTab = (socket: Socket) => {
+export const trackMapTab = (socket: Tab) => {
 	// Checking a token takes a moment, so handle the messages of a tab one at a time
-	let queue = Promise.resolve();
+	const queue = createQueue();
 
-	const handle = async (data: any, answer: unknown) => {
+	const handle = async (data: unknown, answer: unknown) => {
 		removeTab(socket);
-		const { channelId, token, mode, roomUrl } = data ?? {};
+		const { channelId, token, mode, roomUrl } = isRecord(data) ? data : {};
 		// Without a database, nothing can be said about the link
-		if (typeof channelId !== "string" || typeof token !== "string" || token === "" || !modes.includes(mode) || !collections.mapLinks)
+		if (typeof channelId !== "string" || typeof token !== "string" || token === "" || !isMapMode(mode) || !collections.mapLinks)
 			return;
 		if (!await isLinked(channelId, token)) {
 			if (typeof answer === "function")
@@ -40,8 +43,8 @@ export const trackMapTab = (socket: Socket) => {
 			tabs.set(channelId, (tabs.get(channelId) ?? new Set()).add(socket));
 	};
 
-	socket.on("mapSharing", (data, answer) => {
-		queue = queue.then(async () => handle(data, answer)).catch(error => console.error("Could not register a map tab: ", error));
+	socket.on("mapSharing", (data: unknown, answer: unknown) => {
+		queue(async () => handle(data, answer)).catch(error => console.error("Could not register a map tab: ", error));
 	});
 	socket.on("disconnect", () => removeTab(socket));
 };

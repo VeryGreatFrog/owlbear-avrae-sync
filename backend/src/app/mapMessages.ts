@@ -1,7 +1,6 @@
-import type { Buffer } from "node:buffer";
-import type { getActiveTurn } from "../database/api.js";
+import type { getActiveTurn } from "../database/combats.js";
 import type { getModes } from "../database/mapLinks.js";
-import type { Distances } from "./mapUpload.js";
+import type { Distances, Pictures } from "./mapUpload.js";
 import { escapeMarkdown, MediaGalleryBuilder, MessageFlags, TextDisplayBuilder } from "discord.js";
 import { getRoomUrl } from "../database/mapLinks.js";
 
@@ -11,10 +10,10 @@ const maxDistancesLength = 1200;
 
 export type Turn = NonNullable<Awaited<ReturnType<typeof getActiveTurn>>>;
 
-export const describeTurn = ({ round, names }: Turn) => {
+export const describeTurn = ({ round, names: [name, ...others] }: Turn) => {
 	const parts = [
 		...round > 0 ? [`**Round ${round}**`] : [],
-		...names.length === 1 ? [`${escapeMarkdown(names[0])}'s turn`] : []
+		...name !== undefined && others.length === 0 ? [`${escapeMarkdown(name)}'s turn`] : []
 	];
 	return parts.join(" · ") || "The map";
 };
@@ -55,7 +54,7 @@ export const describeLinks = async (channelId: string, turn?: Turn, token?: stri
 	return links.length === 0 ? [] : [links.join(" · ")];
 };
 
-export const buildMessage = ([whole, closeUp]: Buffer[], text: string) => {
+export const buildMessage = ([whole, closeUp]: Pictures, text: string) => {
 	const files = [{ attachment: whole, name: "map.jpg", description: "The Owlbear map as the players see it" }];
 	const allowedMentions = { parse: [] };
 	if (closeUp === undefined)

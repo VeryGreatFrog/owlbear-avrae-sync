@@ -11,10 +11,11 @@ import MissingTokens from "./components/MissingTokens.vue";
 import MovementList from "./components/MovementList.vue";
 import NameLinks from "./components/NameLinks.vue";
 import ShortenedNotice from "./components/ShortenedNotice.vue";
+import StartNotice from "./components/StartNotice.vue";
 import room from "./managers/ChannelConnection";
-import { showCurrentTurn } from "./managers/CurrentTurn";
-import { clearMovement } from "./managers/Movement";
-import tokenManager from "./managers/TokenManager";
+import { showCurrentTurn } from "./managers/combat/CurrentTurn";
+import tokenManager from "./managers/combat/TokenManager";
+import { clearMovement } from "./managers/movement/Movement";
 import { useIsGM } from "./useIsGM";
 
 const isGM = useIsGM();
@@ -33,6 +34,7 @@ const clear = async (stop = false) => {
 		<a href="/help.html" target="_blank" class="help"><IconHelp /> Help</a>
 	</header>
 	<main>
+		<StartNotice />
 		<ChannelSelector />
 		<ShortenedNotice />
 		<section class="actions">

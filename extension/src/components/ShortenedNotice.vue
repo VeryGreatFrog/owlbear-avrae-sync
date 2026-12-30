@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import IconWarning from "~icons/lucide/triangle-alert";
-import tokenManager from "../managers/TokenManager";
+import tokenManager from "../managers/combat/TokenManager";
 </script>
 
 <template>
@@ -24,24 +24,3 @@ import tokenManager from "../managers/TokenManager";
 		</p>
 	</section>
 </template>
-
-<style scoped>
-.notice {
-	display: grid;
-	gap: 0.375rem;
-	background-color: color-mix(in srgb, var(--warning) 10%, transparent);
-	font-size: 0.8125rem;
-	overflow-wrap: anywhere;
-}
-
-h2 {
-	display: flex;
-	align-items: center;
-	gap: 0.4rem;
-	color: var(--warning);
-
-	svg {
-		flex: none;
-	}
-}
-</style>

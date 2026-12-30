@@ -6,7 +6,7 @@ import IconStart from "~icons/lucide/play";
 import IconPost from "~icons/lucide/send";
 import IconStop from "~icons/lucide/square";
 import room from "../managers/ChannelConnection";
-import mapPicture from "../managers/MapPicture";
+import mapPicture from "../managers/map/MapPicture";
 
 const code = ref("");
 const linkProblem = ref("");
@@ -50,8 +50,9 @@ watch(() => room.channelId, () => {
 					<IconLink /> Link
 				</button>
 			</form>
-			<p v-if="linkProblem" class="problem" role="alert">
-				{{ linkProblem }}
+			<!-- The link can also stop working by itself, which only the map picture knows -->
+			<p v-if="linkProblem || mapPicture.problem" class="problem" role="alert">
+				{{ linkProblem || mapPicture.problem }}
 			</p>
 		</template>
 		<template v-else>
@@ -177,14 +178,6 @@ legend {
 	gap: 0.5rem;
 	font-size: 0.8125rem;
 	cursor: pointer;
-
-	input {
-		flex: none;
-		width: 1rem;
-		height: 1rem;
-		margin: 0;
-		accent-color: var(--accent);
-	}
 }
 
 .distances {

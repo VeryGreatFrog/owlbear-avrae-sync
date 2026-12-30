@@ -1,15 +1,135 @@
 # Initiative Leap
 
-A project to sync Avrae Initiative State with the Owlbear map.
+Shows the initiative of [Avrae](https://avrae.io/) in Discord on the tokens in an [Owlbear Rodeo](https://www.owlbear.rodeo/) room: health, conditions, whose turn it is and more. It can also post the map in Discord.
 
-The backend is a simple node application running an `express` API. It communicates with a mongodb database and starts a discord bot using `discord.js`.
+It has two parts:
 
-The extension is a micro-frontend using `Vue` and the `Owlbear` SDK. It communicates with the backend using `socket.io`.
+- **`backend`** is a Node.js server. It runs a Discord bot that reads the initiative messages of Avrae, saves them in MongoDB and tells the extension about changes.
+- **`extension`** is the Owlbear Rodeo extension, made with Vue and Vite. It draws the initiative on the tokens.
 
-The files in `extension/public` are served as they are. `manifest.json` and `help.html` have to stay at the top level, because people install and open them by their address. `conditions`, `effects` and `util` have the images which are drawn on tokens. Scenes save the addresses of those, so moving them breaks what is already drawn.
+| To read about | See |
+| --- | --- |
+| Using it in a game | [`extension/public/help.html`](extension/public/help.html), which is the Help page in the extension |
+| Running it on your own computer | [Run it locally](#run-it-locally) |
+| Putting it online | [Build and host it](#build-and-host-it) |
+| How the code works | [`docs/architecture.md`](docs/architecture.md) |
 
-The GM's extension can also draw the map as players see it (`extension/src/managers/MapImage.ts`), which the bot posts in the combat channel. It does so at every turn and after visible tokens move, or only when someone uses `/map show`, depending on what the GM chose. `/map me` shows someone the map around their own character, which only they can see. The backend knows which tabs can draw the map (`backend/src/app/mapTabs.ts`) and says so in Discord when none is open. `/map link` gives a code that allows one browser to post there.
+## Run it locally
 
-The bot registers its slash commands for every server when it starts, and they also work in servers it is added to later. `DISCORD_CLIENT_ID` and `DISCORD_GUILD_ID` are not used.
+You need:
 
-To run the backend while developing, use `npm install` and then `nodemon` in `backend`. It restarts after every change. `backend/nodemon.json` starts it with `node --import tsx` instead of `npx tsx`, because on Windows nodemon could leave an old copy running behind `npx`.
+- Node.js 22.22.2 or newer in version 22, or 24.15.0 or newer. The linter needs these.
+- A MongoDB database.
+- A Discord server where you can add bots, with Avrae in it.
+- An Owlbear Rodeo account.
+
+### 1. Make a Discord bot
+
+1. Make an application in the [Discord developer portal](https://discord.com/developers/applications). The Help page calls it the Initiative Leap bot, so name it Initiative Leap if other people will use it.
+2. On its **Bot** page, copy the token and turn on **Message Content Intent**. Without it, Discord leaves the text out of every message the bot looks up.
+3. Fill in the application ID in this link, open it, and add the bot to your server:
+
+   ```
+   https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&scope=bot%20applications.commands&permissions=274878008320
+   ```
+
+The link asks for these permissions:
+
+| Permission | What it is for |
+| --- | --- |
+| View Channel, Read Message History | Reading the initiative |
+| Send Messages, Send Messages in Threads, Attach Files | Posting the map, so only needed for that |
+
+Avrae itself needs **Pin Messages**, because the bot only follows initiative messages that are pinned. Type `/setup` in a channel to check the permissions for reading the initiative there.
+
+### 2. Start a database
+
+Any MongoDB works. With Docker, this starts one that only your own computer can reach:
+
+```
+docker run -d --name initiative-leap-mongo -p 127.0.0.1:27017:27017 mongo
+```
+
+The backend makes the database `avraesync` and its collections by itself.
+
+### 3. Start the backend
+
+Copy `backend/.env.example` to `backend/.env` and fill in the [settings](#settings). Then:
+
+```
+cd backend
+npm install
+npx nodemon
+```
+
+It restarts after every change. It is ready when it says `Status: everything is connected.`
+
+### 4. Start the extension
+
+In another terminal:
+
+```
+cd extension
+npm install
+npm run dev
+```
+
+While developing, the extension expects the backend on port 3000.
+
+### 5. Add it to Owlbear Rodeo
+
+1. In your Owlbear Rodeo profile, choose **Add Extension** and enter `http://localhost:5173/manifest.json`.
+2. Open a room where you are the GM, and turn on Initiative Leap in the extensions menu.
+3. Continue with [the Help page](http://localhost:5173/help.html), from connecting your Discord server.
+
+### When it doesn't work
+
+| Problem | What to check |
+| --- | --- |
+| Owlbear says `Failed to fetch` when adding the extension | Use `localhost` and not `127.0.0.1`, and allow owlbear.rodeo to reach your local network in the site permissions of your browser. |
+| The backend says it can't connect to the database | Whether MongoDB runs, and `MONGO_DB_CONNECTION`. It keeps trying every 10 seconds. |
+| `Discord does not accept the bot token` | `DISCORD_BOT_TOKEN`, and restart the backend after changing it. |
+| `Could not listen to port 3000` | Another program, or another copy of the backend, uses that port. |
+| A combat does not show up | Whether Avrae pinned its message, what `/setup` says in that channel, and whether Message Content Intent is on. |
+
+## Settings
+
+The backend reads these from `backend/.env`. Environment variables with the same name win over that file. Never commit `.env`, as it has the bot token.
+
+| Name | Required | What it is |
+| --- | --- | --- |
+| `MONGO_DB_CONNECTION` | Yes | The address of the database, like `mongodb://127.0.0.1:27017` |
+| `DISCORD_BOT_TOKEN` | Yes | The token of the bot |
+| `PORT` | No | The port of the server, which is 3000 without it. Leave the line out instead of leaving it empty. |
+| `frontendPath` | No | The folder with the built extension, seen from where the backend is started. This is `../extension` without it, which is right for the [build](#build-and-host-it). |
+
+Older `.env` files can also have `DISCORD_CLIENT_ID` and `DISCORD_GUILD_ID`. Those are not used.
+
+## Check your changes
+
+These work in both `backend` and `extension`:
+
+| Command | What it does |
+| --- | --- |
+| `npm run typecheck` | Checks the types. In the extension, that includes the templates in the Vue files. |
+| `npm run lint` | Checks the code style. Add `-- --fix` to repair what can be repaired automatically. |
+| `npm run build` | Checks the types and builds to the `build` folder |
+
+There are no automated tests, so also try your change in a real room. The types of everything the two parts send each other are in `backend/src/contract.ts`. After changing those, check both folders.
+
+## Build and host it
+
+`npm run build` in both folders gives `build/backend` and `build/extension`. The backend serves the extension too, so only the backend has to run:
+
+```
+cp backend/package.json build/backend/
+cd build/backend
+npm install --omit=dev
+node index.js
+```
+
+Put a `.env` file in `build/backend` first, or set the environment variables another way. Start it from that folder, because it looks for `.env` and `../extension` from there.
+
+Online, the extension needs an `https` address, with a proxy in front of the backend that also passes on WebSockets. People then install `https://your-domain/manifest.json`.
+
+At every push to `main`, [a GitHub workflow](.github/workflows/main.yml) builds both parts and puts the result, with `package.json`, in the `output` branch. It does not start anything on a server.

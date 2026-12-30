@@ -12,16 +12,27 @@ if (botInviteUrl !== "") {
 const address = document.querySelector("#manifest");
 address.textContent = new URL("manifest.json", window.location.href).href;
 
-const copyButton = document.querySelector("#copy");
-copyButton.hidden = false;
-copyButton.addEventListener("click", async () => {
-	try {
-		await navigator.clipboard.writeText(address.textContent);
-		copyButton.textContent = "Copied";
-		setTimeout(() => copyButton.textContent = "Copy", 2000);
-	}
-	catch {
-		// Without access to the clipboard, select the address so it can be copied by hand
-		window.getSelection().selectAllChildren(address);
-	}
+/** Add a Copy button to a block with something to paste elsewhere */
+const addCopyButton = (code) => {
+	const button = document.createElement("button");
+	button.type = "button";
+	button.textContent = "Copy";
+	button.addEventListener("click", async () => {
+		try {
+			await navigator.clipboard.writeText(code.textContent);
+			button.textContent = "Copied";
+			setTimeout(() => button.textContent = "Copy", 2000);
+		}
+		catch {
+			// Without access to the clipboard, select the text so it can be copied by hand
+			window.getSelection().selectAllChildren(code);
+		}
+	});
+	code.closest(".code").append(button);
+};
+
+document.querySelectorAll(".code code").forEach((code) => {
+	// The example of Avrae's message is only there to read
+	if (!code.textContent.includes("\n"))
+		addCopyButton(code);
 });

@@ -2,9 +2,9 @@
 import { computed, reactive } from "vue";
 import IconUndo from "~icons/lucide/undo-2";
 import IconRemove from "~icons/lucide/x";
-import { missingNames } from "../managers/MissingTokens";
-import tokenImages, { getKind } from "../managers/TokenImages";
-import placing, { placeMissingTokens, undoableIds, undoPlacing } from "../managers/TokenPlacing";
+import { missingNames } from "../managers/tokens/MissingTokens";
+import tokenImages, { getKind } from "../managers/tokens/TokenImages";
+import placing, { placeMissingTokens, undoableIds, undoPlacing } from "../managers/tokens/TokenPlacing";
 import { useIsGM } from "../useIsGM";
 
 const isGM = useIsGM();
@@ -79,14 +79,6 @@ label {
 	span {
 		overflow-wrap: anywhere;
 	}
-}
-
-input {
-	flex: none;
-	width: 1rem;
-	height: 1rem;
-	margin: 0;
-	accent-color: var(--accent);
 }
 
 .kind button {

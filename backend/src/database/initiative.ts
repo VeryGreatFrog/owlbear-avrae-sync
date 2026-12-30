@@ -7,6 +7,8 @@
  * What is left out is filled in with what earlier versions of the message said.
  */
 
+import type { CombatantData, Initiative } from "../contract.js";
+
 // The most characters Discord allows in a message
 const maxLength = 2000;
 // From this length on, a few more combatants could make the shortened message too long as well
@@ -25,29 +27,8 @@ export const isInitiative = (content: string) =>
 /** Avrae adds this line at "!init end", before it unpins the message */
 export const isEnded = (content: string) => content.trimEnd().endsWith("```-----COMBAT ENDED-----```");
 
-export interface CombatantData {
-	name: string;
-	/** The members of a group have that of the group */
-	initiative?: number;
-	/** Instead of the numbers, for combatants whose health is private */
-	hpStatus?: string;
-	hp?: number;
-	maxHp?: number;
-	thp?: number;
-	ac?: number;
-	conditions?: string;
-	isCurrentTurn?: boolean;
-
-	/** Part of a group which Avrae shows as one line, so everything but the turn is the last known state */
-	isHidden?: boolean;
-	/** The name of the group it is in */
-	group?: string;
-	/** Only set for a group which Avrae shows as one line: how many combatants are in it */
-	groupSize?: number;
-}
-
 /** What has to be remembered about a combatant, next to what the extension gets to see */
-interface TrackedCombatant extends CombatantData {
+interface TrackedCombatant extends Omit<CombatantData, "isPlayer"> {
 	/** Everything Avrae shows after the health: the AC, effects and notes */
 	notes?: string;
 	/** The round in which the notes were last seen */
@@ -69,8 +50,8 @@ export interface InitiativeState {
 const parseHealth = (health: string) => {
 	if (!health.includes("HP"))
 		return { hpStatus: health.includes("None") ? "None" : health };
-	const [current, temp] = health.replace("HP", "").replace("temp", "").split(",");
-	const [hp, maxHp] = current.split("/");
+	const [current = "", temp = ""] = health.replace("HP", "").replace("temp", "").split(",");
+	const [hp = "", maxHp = ""] = current.split("/");
 	return {
 		hp: Number.parseInt(hp) || 0,
 		maxHp: Number.parseInt(maxHp) || 0,
@@ -79,11 +60,11 @@ const parseHealth = (health: string) => {
 };
 
 const parseCombatant = (combatant: string): TrackedCombatant => {
-	const name = combatant.match(/^#*\s*(?:-?\d+:\s*)?([^\s<]+(?:\s[^\s<]+)*)/)?.[1].replace("- ", "") ?? "";
+	const name = combatant.match(/^#*\s*(?:-?\d+:\s*)?([^\s<]+(?:\s[^\s<]+)*)/)?.[1]?.replace("- ", "") ?? "";
 	const ac = combatant.match(/AC\s+(\d+)/)?.[1];
 
 	// Effects can have brackets in their own name, so read up to the last one
-	const effects = combatant.match(/<[^<>]+>\s*\((.*)\)/)?.[1].replace(/^AC\s+\d+(?:,\s*|$)/, "");
+	const effects = combatant.match(/<[^<>]+>\s*\((.*)\)/)?.[1]?.replace(/^AC\s+\d+(?:,\s*|$)/, "");
 	return {
 		name,
 		...parseHealth(combatant.match(/<([^<>]+)>/)?.[1] ?? ""),
@@ -110,13 +91,13 @@ const parseList = (list: string): TrackedCombatant[] => {
 			if (header === undefined)
 				continue;
 
-			const collapsed = header.match(/^(.+) \((\d+) combatants\)$/);
-			if (collapsed) {
+			const [, name, size] = header.match(/^(.+) \((\d+) combatants\)$/) ?? [];
+			if (name !== undefined && size !== undefined) {
 				group = undefined;
 				combatants.push({
-					name: collapsed[1],
+					name,
 					initiative,
-					groupSize: Number.parseInt(collapsed[2]),
+					groupSize: Number.parseInt(size),
 					isCurrentTurn: isCurrentTurn || undefined
 				});
 			}
@@ -245,8 +226,16 @@ export const readInitiative = (content: string, previous?: InitiativeState): Ini
 export const isLikelyPlayer = ({ name, maxHp, group }: TrackedCombatant) =>
 	maxHp !== undefined && maxHp > 0 && group === undefined && !/\d$/.test(name);
 
+const isDead = ({ hpStatus }: TrackedCombatant) => hpStatus === "Dead" || hpStatus === "Very Dead";
+
+/** The names of everyone who died in the combat, also after they were removed from it. A name can be used again for someone who is alive. */
+export const updateDead = (dead: string[], { combatants }: InitiativeState) => {
+	const listed = new Set(combatants.map(({ name }) => name));
+	return [...dead.filter(name => !listed.has(name)), ...combatants.filter(isDead).map(({ name }) => name)];
+};
+
 /** The initiative as the extension gets it. The AC is only included for player characters, which are marked as such. */
-export const toResponse = ({ round, combatants, notesHidden, nearlyFull }: InitiativeState) => ({
+export const toResponse = ({ round = 0, combatants, notesHidden, nearlyFull }: InitiativeState): Initiative => ({
 	round,
 	combatants: Object.fromEntries(combatants.map((tracked) => {
 		const { notes, notesRound, ac, ...combatant } = tracked;
@@ -258,10 +247,8 @@ export const toResponse = ({ round, combatants, notesHidden, nearlyFull }: Initi
 	shortened: {
 		notesHidden,
 		nearlyFull,
-		groups: combatants.filter(({ groupSize }) => groupSize !== undefined).map(({ name, groupSize }) => ({
-			name,
-			size: groupSize,
-			known: combatants.filter(({ isHidden, group }) => isHidden && group === name).length
-		}))
+		groups: combatants.flatMap(({ name, groupSize: size }) => size === undefined
+			? []
+			: [{ name, size, known: combatants.filter(({ isHidden, group }) => isHidden && group === name).length }])
 	}
 });

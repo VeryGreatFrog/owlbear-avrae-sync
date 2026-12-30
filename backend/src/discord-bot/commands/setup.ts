@@ -1,4 +1,5 @@
 import type { ChatInputCommandInteraction, PermissionsBitField } from "discord.js";
+import type { Command } from "../modules.js";
 import { DiscordAPIError, InteractionContextType, MessageFlags, PermissionFlagsBits, RESTJSONErrorCodes, SlashCommandBuilder } from "discord.js";
 import { avraeId } from "../avrae.js";
 import { describeMissing } from "../permissions.js";
@@ -37,7 +38,7 @@ export default {
 		.setName("setup")
 		.setDescription("Get the server ID for Initiative Leap, and check the permissions in this channel")
 		.setContexts(InteractionContextType.Guild),
-	async execute(interaction: ChatInputCommandInteraction) {
+	async execute(interaction) {
 		await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
 		// Commands also work when only they were added to the server, but then the bot can not see any channel
@@ -59,4 +60,4 @@ export default {
 				: "Permissions are in the channel's settings. Use `/setup` again to check them after a change."
 		].join("\n"));
 	},
-};
+} satisfies Command;

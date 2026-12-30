@@ -1,4 +1,4 @@
-// Shown when the browser does not let the extension copy by itself, see src/managers/CopyTargets.ts
+// Shown when the browser does not let the extension copy by itself, see src/managers/tokens/CopyTargets.ts
 const params = new URLSearchParams(window.location.hash.slice(1));
 const text = document.querySelector("#text");
 const note = document.querySelector("#note");

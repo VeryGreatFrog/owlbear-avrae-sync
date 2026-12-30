@@ -146,6 +146,15 @@ input {
 	}
 }
 
+input[type="checkbox"],
+input[type="radio"] {
+	flex: none;
+	width: 1rem;
+	height: 1rem;
+	margin: 0;
+	accent-color: var(--accent);
+}
+
 select {
 	appearance: none;
 	padding: 0 1.75rem 0 0.5rem;
@@ -154,4 +163,24 @@ select {
 	background-repeat: no-repeat;
 	background-size: 14px;
 	text-overflow: ellipsis;
+}
+
+/* A section with a warning */
+.notice {
+	display: grid;
+	gap: 0.375rem;
+	background-color: color-mix(in srgb, var(--warning) 10%, transparent);
+	font-size: 0.8125rem;
+	overflow-wrap: anywhere;
+
+	h2 {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		color: var(--warning);
+	}
+
+	svg {
+		flex: none;
+	}
 }

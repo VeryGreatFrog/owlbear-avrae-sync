@@ -1,5 +1,5 @@
 import type { Client } from "discord.js";
-import type { Buffer } from "node:buffer";
+import type { Pictures } from "./mapUpload.js";
 import { MessageFlags } from "discord.js";
 import { collections } from "../database/database.js";
 import { buildMessage } from "./mapMessages.js";
@@ -52,7 +52,7 @@ export const replaceNotice = async (client: Client, channelId: string, noticeId:
 };
 
 /** Post the pictures and remove the ones before them. Editing would leave it far up in the channel, and Discord limits edits of older messages. */
-export const postPictures = async (client: Client, channelId: string, pictures: Buffer[], text: string) => {
+export const postPictures = async (client: Client, channelId: string, pictures: Pictures, text: string) => {
 	const channel = await fetchChannel(client, channelId);
 	const built = buildMessage(pictures, text);
 	const message = await channel.send({ ...built, flags: [MessageFlags.SuppressNotifications, ...built.flags === undefined ? [] : [built.flags]] });

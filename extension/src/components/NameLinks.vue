@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import room from "../managers/ChannelConnection";
-import { matchedNames, missingNames } from "../managers/MissingTokens";
-import nameLinks, { normalizeName } from "../managers/NameLinks";
-import tokenManager from "../managers/TokenManager";
+import tokenManager from "../managers/combat/TokenManager";
+import { matchedNames, missingNames } from "../managers/tokens/MissingTokens";
+import nameLinks, { normalizeName } from "../managers/tokens/NameLinks";
 import { useIsGM } from "../useIsGM";
 
 const isGM = useIsGM();
@@ -36,7 +36,7 @@ const onSelect = (combatantName: string, event: Event) => {
 		</div>
 		<template v-if="combatantNames.length > 0">
 			<label v-for="name in combatantNames" :key="name">
-				<span>{{ name }} <span v-if="tokenManager.combatants[name].groupSize" class="muted">(group)</span></span>
+				<span>{{ name }} <span v-if="tokenManager.combatants[name]?.groupSize" class="muted">(group)</span></span>
 				<select :value="nameLinks.links[name] ?? ''" :class="{ missing: missingNames.has(name) }" @change="onSelect(name, $event)">
 					<option value="">
 						{{ automaticLabel(name) }}

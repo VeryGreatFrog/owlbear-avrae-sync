@@ -1,11 +1,11 @@
 import type { NextFunction, Request, Response } from "express";
 import compression from "compression";
-import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import { app } from "./app.js";
+import { getOutage } from "./status.js";
 
 app.use((req, res, next) => {
 	console.info(`API: Request for URL "${req.url}" received.`);
@@ -14,7 +14,6 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
-app.use(cookieParser());
 app.use(
 	helmet({
 		contentSecurityPolicy: {
@@ -45,15 +44,33 @@ app.use(
 app.use(cors());
 app.use(compression());
 
-// Express only treats this as an error handler with all four parameters
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-	console.error("critical", err);
-	res.status(500).json({ error: "An unknown error occurred." });
-});
+/** Without the database, an answer would look like there is no combat, or no link to the channel */
+export const requireDatabase = (_req: Request, res: Response, next: NextFunction) => {
+	if (getOutage() === "database")
+		res.status(503).json({ error: "database" });
+	else
+		next();
+};
+
+/** Has to be added after all routes. Express only treats this as an error handler with all four parameters. */
+export const handleError = (error: Error & { status?: number }, req: Request, res: Response, next: NextFunction) => {
+	// The answer was already under way, so all that is left is to break it off
+	if (res.headersSent) {
+		next(error);
+		return;
+	}
+	// Express adds a status when the request itself was wrong, like when it is too large
+	if (error.status !== undefined && error.status < 500) {
+		res.status(error.status).json({ error: "invalid" });
+		return;
+	}
+	console.error(`API: Could not answer ${req.method} ${req.path}: `, error);
+	res.status(500).json({ error: "unknown" });
+};
 
 process.on("unhandledRejection", (err, origin) => {
-	console.error("critical", `Unhandled rejection: ${err}; From: ${origin} `);
+	console.error("critical", "Unhandled rejection: ", err, origin);
 });
 process.on("uncaughtException", (err, origin) => {
-	console.error("critical", `Uncaught exception: ${err}. From: ${origin}`);
+	console.error("critical", "Uncaught exception: ", err, origin);
 });

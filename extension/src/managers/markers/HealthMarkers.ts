@@ -1,0 +1,156 @@
+/* Draws the health of a combatant on its token: a bar, an X on dead creatures and a heart on player characters at 0 HP */
+import type { BoundingBox, Image, Item, Metadata, PathCommand } from "@owlbear-rodeo/sdk";
+import type { CombatantData } from "../../types";
+import { buildPath } from "@owlbear-rodeo/sdk";
+import { getTokenSize } from "../tokens/Tokens";
+import { buildDeadMarkerCommands } from "./DeadMarkerShape";
+import { attachMarker, buildMarkerText, centerText, getBarBox, getCenter } from "./MarkerBuilding";
+import { createMarker } from "./Markers";
+import { heartbeatCommands, heartCommands, roundedRect } from "./MarkerShapes";
+
+interface HealthBar {
+	/** What the bar shows, used for the name of its items */
+	name: string;
+	/** The text on the bar */
+	label: string;
+	color: string;
+	/** Which part of the bar is filled, from 0 to 1 */
+	fraction: number;
+	metadata: Metadata;
+}
+
+/** Draw a health bar with vector shapes instead of images, so it stays sharp and is not stretched on larger tokens */
+const buildBar = (item: Image, boundingBox: BoundingBox, sceneDpi: number, { name, label, color, fraction, metadata }: HealthBar) => {
+	const { width, height, position } = getBarBox(item, boundingBox, sceneDpi);
+	const border = height * 0.14;
+	const radius = height * 0.25;
+
+	const buildPart = (partName: string, commands: PathCommand[]) => attachMarker(buildPath(), item, partName, metadata)
+		.disableHit(false)
+		.layer("ATTACHMENT")
+		.disableAttachmentBehavior(["SCALE"])
+		.position(position)
+		.commands(commands);
+
+	// Strokes are centered on the outline, so move it inwards to keep the border within the grid cells
+	const background = buildPart(`${name} Border`, roundedRect(border / 2, border / 2, width - border, height - border, radius, radius))
+		.fillColor("black")
+		.fillOpacity(0.45)
+		.strokeColor("black")
+		.strokeOpacity(1)
+		.strokeWidth(border)
+		.build();
+	const parts: Item[] = [background];
+
+	if (fraction > 0) {
+		const innerRadius = radius - border / 2;
+		const innerWidth = width - border * 2;
+		const fillWidth = Math.max(innerRadius * 2, innerWidth * Math.min(1, fraction));
+		// The end of the bar is straight, unless it reaches the rounded border
+		const endRadius = fillWidth > innerWidth - innerRadius ? innerRadius : 0;
+		parts.push(buildPart(name, roundedRect(border, border, fillWidth, height - border * 2, innerRadius, endRadius))
+			.fillColor(color)
+			.fillOpacity(1)
+			.strokeOpacity(0)
+			.strokeWidth(0)
+			.zIndex(background.zIndex + 1)
+			.build());
+	}
+
+	const text = centerText(label, { width, height }, { fontSize: height * 0.85, strokeWidth: sceneDpi * 0.008 });
+	return [...parts, buildMarkerText(item, background.id, position, text, metadata).build()];
+};
+
+export const buildHealthToken = (item: Image, boundingBox: BoundingBox, [hp, maxHp, tempHp]: [number, number, number], sceneDpi: number, isOutdated = false) =>
+	buildBar(item, boundingBox, sceneDpi, {
+		name: "Healthbar",
+		label: `${hp}/${maxHp}${tempHp ? ` + ${tempHp}` : ""}${isOutdated ? " ?" : ""}`,
+		color: "#db2525",
+		// Always show a bit of health, also when a combatant is down
+		fraction: maxHp > 0 ? Math.max(0.02, hp / maxHp) : 0,
+		metadata: createMarker("isHealth")
+	});
+
+// Avrae does not share the exact health of these combatants, so each status has a fixed length
+const healthStatuses: Record<string, { color: string; fraction: number }> = {
+	"Healthy": { color: "#27a211", fraction: 1 },
+	"Injured": { color: "#e0ce1d", fraction: 0.75 },
+	"Bloodied": { color: "#d56b14", fraction: 0.4 },
+	"Critical": { color: "#cf242f", fraction: 0.1 },
+	"Dead": { color: "#211919", fraction: 1 },
+	// Avrae uses this for combatants without a maximum health
+	"Very Dead": { color: "#211919", fraction: 1 }
+};
+
+export const isDead = (hpStatus?: string) => hpStatus === "Dead" || hpStatus === "Very Dead";
+
+/** A red X over the whole token. It remembers whose death it shows, as it stays when that combatant leaves the combat. */
+export const buildDeadMarker = (item: Image, boundingBox: BoundingBox, combatantName: string, sceneDpi: number) => {
+	const { width, height } = getTokenSize(item, sceneDpi);
+	const size = Math.min(width, height) * 0.85;
+
+	return attachMarker(buildPath(), item, "Dead Marker", createMarker("isHealthStatus", { deadCombatant: combatantName }))
+		// Clicks should reach the token below it
+		.disableHit(true)
+		.layer("ATTACHMENT")
+		.position(getCenter(boundingBox))
+		.commands(buildDeadMarkerCommands(size))
+		.fillColor("#cd5858")
+		.fillOpacity(1)
+		.strokeColor("black")
+		.strokeOpacity(1)
+		.strokeWidth(size * 0.015)
+		.build();
+};
+
+/** Whether a player character is at 0 HP. Creatures die at that point, and Avrae does not say when a player character does. */
+export const isDowned = ({ isPlayer, hp, maxHp }: CombatantData) => isPlayer === true && Boolean(maxHp) && (hp ?? 0) <= 0;
+
+/** A dark token with a white heart on it, for someone who is down but not dead */
+export const buildDownedMarker = (item: Image, boundingBox: BoundingBox, sceneDpi: number): Item[] => {
+	const { width, height } = getTokenSize(item, sceneDpi);
+	const size = Math.min(width, height);
+	const heartSize = size * 0.46;
+
+	const buildPart = (commands: PathCommand[]) => attachMarker(buildPath(), item, "Downed Marker", createMarker("isDowned"))
+		// Clicks should reach the token below it
+		.disableHit(true)
+		.layer("ATTACHMENT")
+		.position(getCenter(boundingBox))
+		.commands(commands);
+
+	const shade = buildPart(roundedRect(-size / 2, -size / 2, size, size, size / 2, size / 2))
+		.fillColor("#10131f")
+		.fillOpacity(0.55)
+		.strokeOpacity(0)
+		.strokeWidth(0)
+		.build();
+	const heart = buildPart(heartCommands(heartSize))
+		.fillColor("white")
+		.fillOpacity(0.95)
+		.strokeColor("black")
+		.strokeOpacity(1)
+		.strokeWidth(size * 0.015)
+		.zIndex(shade.zIndex + 1)
+		.build();
+	const heartbeat = buildPart(heartbeatCommands(heartSize))
+		.fillOpacity(0)
+		.strokeColor("#10131f")
+		.strokeOpacity(1)
+		.strokeWidth(size * 0.03)
+		.zIndex(shade.zIndex + 2)
+		.build();
+	return [shade, heart, heartbeat];
+};
+
+/** Avrae only shows a status instead of numbers for private combatants, which are the creatures of the DM */
+export const buildHealthStatusToken = (item: Image, boundingBox: BoundingBox, combatantName: string, hpStatus: string, sceneDpi: number, isOutdated = false): Item[] => {
+	const metadata = createMarker("isHealthStatus");
+	const bar = buildBar(item, boundingBox, sceneDpi, {
+		name: `${hpStatus} Bar`,
+		label: `${hpStatus}${isOutdated ? " ?" : ""}`,
+		...(healthStatuses[hpStatus] ?? { color: "black", fraction: 0 }),
+		metadata
+	});
+	return isDead(hpStatus) ? [buildDeadMarker(item, boundingBox, combatantName, sceneDpi), ...bar] : bar;
+};

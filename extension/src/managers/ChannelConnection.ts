@@ -20,24 +20,25 @@ export default reactive({
 	async setChannel(id: string) {
 		if (!await isPlayerGM())
 			return;
-		this.channelId = id;
+		// Only show what everyone in the room gets, so save it first
 		await OBR.room.setMetadata({ [metadataKey]: { channelId: id, guildId: this.guildId } });
+		this.channelId = id;
 	},
 
 	async setGuild(id: string) {
 		// Confirming the same server again should not disconnect its channel
 		if (id === this.guildId || !await isPlayerGM())
 			return;
+		await OBR.room.setMetadata({ [metadataKey]: { guildId: id, channelId: "" } });
 		this.guildId = id;
 		this.channelId = "";
-		await OBR.room.setMetadata({ [metadataKey]: { guildId: id, channelId: "" } });
 	},
 
 	async setMovementTracking(isOn: boolean) {
 		if (!await isPlayerGM())
 			return;
-		this.tracksMovement = isOn;
 		await OBR.room.setMetadata({ [movementKey]: isOn });
+		this.tracksMovement = isOn;
 	},
 
 	async init() {

@@ -1,4 +1,5 @@
-import type { AutocompleteInteraction, ChatInputCommandInteraction, PermissionsBitField } from "discord.js";
+import type { ChatInputCommandInteraction, PermissionsBitField } from "discord.js";
+import type { Command } from "../modules.js";
 import { InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { showMap, showPersonalMap, suggestCharacters } from "@/src/app/mapCommands.js";
 import { codeMinutes, createCode, removeLinks } from "@/src/database/mapLinks.js";
@@ -53,10 +54,10 @@ export default {
 				.setAutocomplete(true)))
 		.addSubcommand(command => command.setName("link").setDescription("Get a code to show your Owlbear map in this channel"))
 		.addSubcommand(command => command.setName("unlink").setDescription("Stop showing the map in this channel")),
-	async autocomplete(interaction: AutocompleteInteraction) {
+	async autocomplete(interaction) {
 		await suggestCharacters(interaction);
 	},
-	async execute(interaction: ChatInputCommandInteraction) {
+	async execute(interaction) {
 		// Everyone sees this answer, unlike those of the other commands
 		if (interaction.inCachedGuild() && interaction.options.getSubcommand() === "show") {
 			await showMap(interaction);
@@ -73,4 +74,4 @@ export default {
 		}
 		await interaction.editReply(interaction.options.getSubcommand() === "link" ? link(interaction) : await unlink(interaction));
 	},
-};
+} satisfies Command;

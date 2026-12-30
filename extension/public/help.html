@@ -18,6 +18,7 @@
 				--line: #dcdce4;
 				--panel: #f4f4f8;
 				--link: #4646a8;
+				--warning: #a85a12;
 			}
 
 			@media (prefers-color-scheme: dark) {
@@ -28,6 +29,7 @@
 					--line: #42424c;
 					--panel: #2f2f36;
 					--link: #b0b0f5;
+					--warning: #f0b27a;
 				}
 			}
 
@@ -63,18 +65,30 @@
 			}
 
 			h1 {
+				display: flex;
+				align-items: center;
+				gap: 0.75rem;
 				margin: 0 0 0.5rem;
 				font-size: 1.75rem;
 			}
 
 			h2 {
-				margin: 2.5rem 0 0.75rem;
-				font-size: 1.35rem;
+				margin: 3.5rem 0 0.75rem;
+				padding-top: 1.75rem;
+				border-top: 1px solid var(--line);
+				font-size: 1.5rem;
+			}
+
+			/* The contents are right above it */
+			h2:first-child {
+				margin-top: 1rem;
+				padding-top: 0;
+				border: 0;
 			}
 
 			h3 {
-				margin: 1.5rem 0 0.25rem;
-				font-size: 1.05rem;
+				margin: 2.25rem 0 0.5rem;
+				font-size: 1.1rem;
 			}
 
 			h2,
@@ -110,6 +124,12 @@
 				content: counter(section) "." counter(subsection) " ";
 			}
 
+			h2::before,
+			h3::before,
+			nav li::before {
+				color: var(--muted);
+			}
+
 			p,
 			ul,
 			ol,
@@ -126,6 +146,10 @@
 				margin-bottom: 0.4rem;
 			}
 
+			li::marker {
+				color: var(--muted);
+			}
+
 			dt {
 				font-weight: 600;
 			}
@@ -138,11 +162,137 @@
 				color: var(--link);
 			}
 
+			:focus-visible {
+				outline: 2px solid var(--link);
+				outline-offset: 2px;
+			}
+
 			code {
 				padding: 0.1em 0.35em;
 				border-radius: 4px;
 				background: var(--panel);
+				font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
 				font-size: 0.9em;
+			}
+
+			/* A block with commands or an Avrae message. The Copy button is added by scripts/help.js. */
+			.code {
+				display: flex;
+				align-items: flex-start;
+				gap: 0.5rem;
+				margin: 0.5rem 0 1rem;
+				padding: 0.4rem 0.4rem 0.4rem 0.9rem;
+				border: 1px solid var(--line);
+				border-radius: 6px;
+				background: var(--panel);
+			}
+
+			pre {
+				flex: 1;
+				min-width: 0;
+				margin: 0;
+				padding: 0.35rem 0;
+				overflow-x: auto;
+				line-height: 1.5;
+			}
+
+			.code code {
+				padding: 0;
+				background: none;
+			}
+
+			#manifest {
+				white-space: normal;
+				overflow-wrap: anywhere;
+			}
+
+			button {
+				flex: none;
+				padding: 0.25rem 0.7rem;
+				border: 1px solid var(--line);
+				border-radius: 4px;
+				background: var(--background);
+				color: inherit;
+				font: inherit;
+				font-size: 0.875rem;
+				cursor: pointer;
+			}
+
+			button:hover {
+				border-color: var(--link);
+			}
+
+			/* Something to know on the side. With .warning, something that can go wrong. */
+			blockquote {
+				margin: 1rem 0;
+				padding: 0.1rem 0 0.1rem 1rem;
+				border-left: 3px solid var(--link);
+				color: var(--muted);
+			}
+
+			blockquote strong {
+				color: var(--text);
+			}
+
+			blockquote.warning {
+				border-color: var(--warning);
+			}
+
+			blockquote > :last-child {
+				margin-bottom: 0;
+			}
+
+			img {
+				display: block;
+				max-width: 100%;
+				height: auto;
+			}
+
+			figure {
+				margin: 1.25rem 0 1.5rem;
+			}
+
+			figure img {
+				border: 1px solid var(--line);
+				border-radius: 8px;
+			}
+
+			figcaption {
+				margin-top: 0.5rem;
+				color: var(--muted);
+				font-size: 0.875rem;
+			}
+
+			/* What a token can show, each with a picture */
+			.features > div {
+				display: grid;
+				grid-template-columns: 5rem minmax(0, 1fr);
+				gap: 0 1rem;
+				padding: 1rem 0;
+				border-top: 1px solid var(--line);
+			}
+
+			.features img {
+				grid-row: 1 / span 9;
+				border-radius: 8px;
+			}
+
+			.features dt,
+			.features dd {
+				grid-column: 2;
+			}
+
+			.features dd {
+				margin: 0;
+			}
+
+			.questions dt {
+				padding-top: 1rem;
+				border-top: 1px solid var(--line);
+			}
+
+			.questions dd {
+				margin-bottom: 1rem;
 			}
 
 			nav {
@@ -171,29 +321,6 @@
 
 			.muted {
 				color: var(--muted);
-			}
-
-			.address {
-				display: flex;
-				flex-wrap: wrap;
-				align-items: center;
-				gap: 0.5rem;
-				margin: 0.5rem 0;
-			}
-
-			.address code {
-				padding: 0.4rem 0.6rem;
-				overflow-wrap: anywhere;
-			}
-
-			button {
-				padding: 0.4rem 0.8rem;
-				border: 1px solid var(--line);
-				border-radius: 4px;
-				background: var(--panel);
-				color: inherit;
-				font: inherit;
-				cursor: pointer;
 			}
 
 			/* With enough room, the contents stay visible beside the text */
@@ -234,8 +361,16 @@
 	</head>
 	<body>
 		<header>
-			<h1>Initiative Leap</h1>
+			<h1><img src="icons/favicon.svg" alt="" width="44" height="44" /> Initiative Leap</h1>
 			<p class="muted">Shows your Avrae initiative from Discord on the tokens in your Owlbear Rodeo room.</p>
+			<figure>
+				<img
+					src="screenshots/tokens.webp"
+					alt="A forest map with six tokens. They have health bars, armor classes and effect icons. An arrow points at Pip, and a dead wolf has a red X."
+					width="1208"
+					height="900"
+				/>
+			</figure>
 		</header>
 
 		<nav aria-label="Contents">
@@ -253,41 +388,89 @@
 
 		<main>
 			<h2 id="how">How it works</h2>
+			<p>When you start a combat with Avrae, it pins a message with the initiative order, like this one:</p>
+			<div class="code">
+				<pre><code>Current initiative: 17 (round 1)
+================================
+  21: Mira &lt;34/34 HP&gt; (AC 18)
+# 17: Tobin &lt;27/27 HP&gt; (AC 16)
+  14: Pip &lt;27/27 HP&gt; (AC 15)
+  10: WO1 &lt;Healthy&gt;</code></pre>
+			</div>
 			<p>
-				When you start a combat with Avrae, it pins a message with the initiative order. That message is read by a
-				separate Discord bot, the sync bot, each time it changes, and the tokens in your room are updated to match. You
-				keep running combat in Discord as usual. Nothing is sent back to Avrae.
+				A separate Discord bot, the Initiative Leap bot, reads that message each time it changes, and the tokens in your
+				room are updated to match.
 			</p>
+			<blockquote>
+				<p>You keep running combat in Discord as usual. Nothing is sent back to Avrae.</p>
+			</blockquote>
+
+			<h3 id="tokens">What a token shows</h3>
 			<p>A token with the same name as a combatant can show:</p>
-			<ul>
-				<li>
-					<strong>Health:</strong> a bar above the token. It has numbers when Avrae shows them, which is usually for
-					player characters. Otherwise it says Healthy, Injured, Bloodied, Critical or Dead. Dead creatures also get a
-					red X, which stays after the combat. It disappears when the creature is healed in Avrae, when a living
-					combatant with the same name joins, or when you press <strong>Clear</strong>.
-				</li>
-				<li>
-					<strong>Down:</strong> a white heart on a darkened token, for player characters at 0 HP. It disappears when
-					they are healed. Avrae doesn't show death saves in the initiative, so a character who died keeps the heart.
-					Who counts as a player character is decided in the same way as for the armor class below.
-				</li>
-				<li>
-					<strong>Armor class:</strong> a small shield in the top right corner of the token, only for player characters.
-					Avrae doesn't say who is one, so combatants with hidden health, in a group, or with a name that ends in a
-					number don't get a shield. A creature you add with <code>-h True</code> and a name of its own does get one, as
-					its AC is also visible in Discord.
-				</li>
-				<li>
-					<strong>Conditions and effects:</strong> an icon for each condition and for common effects, such as Bless, Hex
-					or Rage. Small differences in the name don't matter, so "Blessed" and "Bless (level 2)" also work. Any other
-					effect gets a badge with its first letters, like "TC" for Tasha's Caustic Brew.
-				</li>
-				<li><strong>Current turn:</strong> an arrow above the token whose turn it is.</li>
-				<li>
-					<strong>Movement:</strong> dashed lines along the moves of that token this turn, with the distances. See
-					<a href="#movement">Movement</a>.
-				</li>
-			</ul>
+			<dl class="features">
+				<div>
+					<img src="screenshots/token-health.webp" alt="" width="80" height="80" loading="lazy" />
+					<dt>Health</dt>
+					<dd>
+						A bar above the token. It has numbers when Avrae shows them, which is usually for player characters.
+						Otherwise it says Healthy, Injured, Bloodied, Critical or Dead.
+					</dd>
+				</div>
+				<div>
+					<img src="screenshots/token-dead.webp" alt="" width="80" height="80" loading="lazy" />
+					<dt>Dead</dt>
+					<dd>
+						A red X, which stays after the combat. It disappears when the creature is healed in Avrae, when a living
+						combatant with the same name joins, or when you press <strong>Clear</strong>.
+					</dd>
+				</div>
+				<div>
+					<img src="screenshots/token-down.webp" alt="" width="80" height="80" loading="lazy" />
+					<dt>Down</dt>
+					<dd>
+						A white heart on a darkened token, for <a href="#player-characters">player characters</a> at 0 HP. It
+						disappears when they are healed. Avrae doesn't show death saves in the initiative, so a character who died
+						keeps the heart.
+					</dd>
+				</div>
+				<div>
+					<img src="screenshots/token-armor-class.webp" alt="" width="80" height="80" loading="lazy" />
+					<dt>Armor class</dt>
+					<dd>
+						A small shield in the top right corner of the token, only for
+						<a href="#player-characters">player characters</a>.
+					</dd>
+				</div>
+				<div>
+					<img src="screenshots/token-effects.webp" alt="" width="80" height="80" loading="lazy" />
+					<dt>Conditions and effects</dt>
+					<dd>
+						An icon for each condition and for common effects, such as Bless, Hex or Rage. Small differences in the name
+						don't matter, so "Blessed" and "Bless (level 2)" also work. Any other effect gets a badge with its first
+						letters, like "TC" for Tasha's Caustic Brew.
+					</dd>
+				</div>
+				<div>
+					<img src="screenshots/token-turn.webp" alt="" width="80" height="80" loading="lazy" />
+					<dt>Current turn</dt>
+					<dd>An arrow above the token whose turn it is.</dd>
+				</div>
+				<div>
+					<img src="screenshots/token-segments.webp" alt="" width="80" height="80" loading="lazy" />
+					<dt>Movement</dt>
+					<dd>
+						Dashed lines along the moves of that token this turn, with the distances. See
+						<a href="#movement">Movement</a>.
+					</dd>
+				</div>
+			</dl>
+			<blockquote id="player-characters">
+				<p>
+					<strong>Who counts as a player character?</strong> Avrae doesn't say, so combatants with hidden health, in a
+					group, or with a name that ends in a number don't count as one. A creature you add with
+					<code>-h True</code> and a name of its own does, so it gets a shield. Its AC is also visible in Discord.
+				</p>
+			</blockquote>
 
 			<h2 id="install">Install</h2>
 			<p>
@@ -295,28 +478,30 @@
 				are the GM. You only do this once.
 			</p>
 
-			<h3>Add the sync bot to Discord</h3>
+			<h3>Add the Initiative Leap bot to Discord</h3>
 			<p id="invite">Ask whoever gave you this extension for the bot's invite link.</p>
-			<p>Then check these permissions in the channel where you play:</p>
+			<p>Then type this in the channel where you play, to let the Initiative Leap bot check the permissions:</p>
+			<div class="code">
+				<pre><code>/setup</code></pre>
+			</div>
+			<p>Only you can see its answer. These permissions are needed:</p>
 			<ul>
-				<li>
-					<strong>View Channel</strong> and <strong>Read Message History</strong> are needed by the sync bot. Threads
-					use the permissions of their channel. For a private thread, also add the sync bot to the thread by mentioning
-					it there.
-				</li>
-				<li><strong>Pin Messages</strong> is needed by Avrae. This is separate from Manage Messages.</li>
+				<li><strong>View Channel</strong> and <strong>Read Message History</strong> for the Initiative Leap bot.</li>
+				<li><strong>Pin Messages</strong> for Avrae. This is separate from Manage Messages.</li>
 			</ul>
-			<p>
-				Type <code>/setup</code> in that channel to let the sync bot check this for you. Only you can see its answer.
-			</p>
+			<blockquote>
+				<p>
+					<strong>Playing in a thread?</strong> Threads use the permissions of their channel. For a private thread, also
+					add the Initiative Leap bot to the thread by mentioning it there.
+				</p>
+			</blockquote>
 
 			<h3>Add the extension to Owlbear Rodeo</h3>
 			<ol>
 				<li>
 					Copy this address:
-					<div class="address">
-						<code><a id="manifest" href="manifest.json">manifest.json</a></code>
-						<button id="copy" type="button" hidden>Copy</button>
+					<div class="code">
+						<pre><code><a id="manifest" href="manifest.json">manifest.json</a></code></pre>
 					</div>
 				</li>
 				<li>
@@ -339,13 +524,33 @@
 					mark. The name of your server appears.
 				</li>
 			</ol>
+			<figure>
+				<img
+					src="screenshots/connect.webp"
+					alt="The top of the extension. It says No channel connected, with the name of the server and a list to choose a channel or thread from."
+					width="603"
+					height="238"
+					loading="lazy"
+				/>
+				<figcaption>The server is connected. You choose the channel once there is a combat in it.</figcaption>
+			</figure>
 
 			<h2 id="combat">Run a combat</h2>
 			<ol>
-				<li>Start combat in Discord with <code>!init begin</code>. Avrae posts the initiative message and pins it.</li>
 				<li>
-					Add everyone. Players use <code>!init join</code>, and the DM adds monsters with
-					<code>!init madd &lt;monster&gt;</code>.
+					Start combat in Discord. Avrae posts the initiative message and pins it.
+					<div class="code">
+						<pre><code>!init begin</code></pre>
+					</div>
+				</li>
+				<li>
+					Add everyone. Players use the first command, and the DM adds monsters with the second.
+					<div class="code">
+						<pre><code>!init join</code></pre>
+					</div>
+					<div class="code">
+						<pre><code>!init madd &lt;monster&gt;</code></pre>
+					</div>
 				</li>
 				<li>
 					In the extension, choose the channel next to <strong>Channel</strong>. Only channels with an active combat are
@@ -353,21 +558,44 @@
 				</li>
 				<li>
 					The top of the extension turns green and says <strong>Live</strong>. The tokens are filled in right away and
-					follow every change in Avrae, as long as the GM has the room open. When a combatant leaves the combat, its
+					follow every change in Avrae, as long as someone has the room open. When a combatant leaves the combat, its
 					token is cleared, except for the X on a dead creature.
 				</li>
 				<li>
-					After <code>!init end</code>, the tokens are cleared, except for the X on dead creatures. The channel stays
-					connected, so the next combat you start there shows up by itself. Until then the extension says
-					<strong>Waiting for a combat</strong>.
+					End the combat in Discord. The tokens are cleared, except for the X on dead creatures.
+					<div class="code">
+						<pre><code>!init end</code></pre>
+					</div>
 				</li>
 			</ol>
+			<blockquote>
+				<p>
+					<strong>Next time</strong> the channel is still connected, so a new combat there shows up by itself. Until
+					then the extension says <strong>Waiting for a combat</strong>.
+				</p>
+			</blockquote>
+			<blockquote>
+				<p>
+					<strong>Nobody has to keep the room open.</strong> When the GM or a player opens it again, the tokens catch up
+					with what happened in Avrae, also when the combat ended or a new one started. Creatures that died in the
+					meantime still get their X.
+				</p>
+			</blockquote>
 
 			<h3 id="list">See the initiative order</h3>
 			<p>
 				The extension lists the round and everyone's initiative, health and effects, as Avrae shows them in Discord. The
 				highlighted line is the current turn. The GM can click a combatant to move their own view to its token.
 			</p>
+			<figure>
+				<img
+					src="screenshots/initiative.webp"
+					alt="The initiative list in round 1. Mira has 25/34 HP and is blessed, Pip's line is highlighted, and WO3 is dead."
+					width="588"
+					height="356"
+					loading="lazy"
+				/>
+			</figure>
 			<p>
 				The GM also sees a crossed-out map pin behind combatants without a matching token in the open scene, so you can
 				spot a typo before the fight starts. See <a href="#missing">Match names</a>. Players don't see this mark.
@@ -376,13 +604,21 @@
 			<h3 id="movement">Movement</h3>
 			<p>
 				Every time the token whose turn it is stops somewhere, that move becomes a segment with its own distance. The
-				last one also shows the total. So move in steps to count the way around a corner, as each segment is a straight
-				line. In a group, each token has its own segments. It counts from the moment the GM's open extension sees the
-				turn, and the GM has to keep the room open.
+				last one also shows the total.
 			</p>
+			<figure>
+				<img
+					src="screenshots/movement.webp"
+					alt="Tobin's path around a corner, as three dashed lines: 5 ft, 10 ft, and 5 ft with 20 ft in total."
+					width="660"
+					height="624"
+					loading="lazy"
+				/>
+				<figcaption>Move in steps to count the way around a corner, as each segment is a straight line.</figcaption>
+			</figure>
 			<p>
-				The GM can turn this off for everyone with <strong>Track in this room</strong> under <strong>Movement</strong>.
-				That also removes the segments of this turn. The setting is saved in the room.
+				In a group, each token has its own segments. It counts from the moment the GM's open extension sees the turn,
+				and the GM has to keep the room open.
 			</p>
 			<p>To take back a move, which also puts the token back:</p>
 			<ul>
@@ -392,23 +628,50 @@
 					after it. The first one brings you back to where the turn started.
 				</li>
 			</ul>
+			<figure>
+				<img
+					src="screenshots/movement-list.webp"
+					alt="Movement in the extension: Tobin moved 20 ft, with buttons for 5 ft, 10 ft and 5 ft, and an Undo last button."
+					width="588"
+					height="115"
+					loading="lazy"
+				/>
+			</figure>
 			<p>
 				Players can do this for tokens they made or moved themselves, if they may move them. The GM can do it for every
 				token whose turn it is, and put a whole group back with <strong>Undo all</strong>. Dragging a token back
 				yourself counts as another move.
 			</p>
 			<p>
-				Players always see the segments of their own tokens and tokens they were the last to move. For others, they only
-				see them when the token is not hidden and none of its stops are in the fog. With Dynamic Fog or Smoke &amp;
-				Spectre, they only see their own. On isometric grids there are lines without distances.
+				The GM can turn movement off for everyone with <strong>Track in this room</strong>. That also removes the
+				segments of this turn. The setting is saved in the room.
 			</p>
+			<blockquote>
+				<p>
+					<strong>What players see:</strong> always the segments of their own tokens and tokens they were the last to
+					move. For others, only when the token is not hidden and none of its stops are in the fog. With Dynamic Fog or
+					Smoke &amp; Spectre, they only see their own. On isometric grids there are lines without distances.
+				</p>
+			</blockquote>
 
 			<h3 id="targets">Target tokens in Avrae</h3>
+			<p>Select the tokens you want to hit, right-click one and choose <strong>Copy Avrae targets</strong>.</p>
+			<figure>
+				<img
+					src="screenshots/targets.webp"
+					alt="The menu of a selected wolf token, with Copy Avrae targets at the bottom."
+					width="560"
+					height="298"
+					loading="lazy"
+				/>
+			</figure>
+			<p>Paste the result behind your command, for example:</p>
+			<div class="code">
+				<pre><code>!cast fireball -t "GO1" -t "OR2"</code></pre>
+			</div>
 			<p>
-				Select the tokens you want to hit, right-click one and choose <strong>Copy Avrae targets</strong>. Paste the
-				result behind your command, for example <code>!cast fireball -t "GO1" -t "OR2"</code>. If your browser doesn't
-				allow copying from the map, a small window opens with a Copy button. Tokens that don't match a single combatant
-				are left out, and you see which ones.
+				If your browser doesn't allow copying from the map, a small window opens with a Copy button. Tokens that don't
+				match a single combatant are left out, and you see which ones.
 			</p>
 			<p>
 				For an area, such as a fireball, draw a circle, triangle, rectangle or other shape with Owlbear's drawing tool.
@@ -416,24 +679,41 @@
 				middle of at least one of its squares is inside. On other grids, it is the middle of the token. Lines, rulers
 				and special effects of other extensions don't work as an area.
 			</p>
-			<p>
-				Players don't get tokens that are hidden or partly in the fog. In scenes with Dynamic Fog or Smoke &amp;
-				Spectre, only the GM can use an area. The GM does get hidden tokens, and sees which ones they are before
-				pasting.
-			</p>
+			<blockquote>
+				<p>
+					<strong>Hidden tokens:</strong> players don't get tokens that are hidden or partly in the fog. In scenes with
+					Dynamic Fog or Smoke &amp; Spectre, only the GM can use an area. The GM does get hidden tokens, and sees which
+					ones they are before pasting.
+				</p>
+			</blockquote>
 
 			<h2 id="map">Map in Discord</h2>
 			<p>
-				Players who follow the combat on their phone can see the map in Discord. The sync bot posts a picture in the
-				channel of the combat and removes the one before it. You choose when it does that.
+				Players who follow the combat on their phone can see the map in Discord. The Initiative Leap bot posts a picture
+				in the channel of the combat and removes the one before it. You choose when it does that.
 			</p>
+			<figure>
+				<img
+					src="screenshots/map-post.webp"
+					alt="A post in Discord: Pip's turn in round 1, the distance from Pip to five other tokens, and a picture of the map."
+					width="429"
+					height="600"
+					loading="lazy"
+				/>
+				<figcaption>What players see in Discord.</figcaption>
+			</figure>
+
+			<h3>Set it up</h3>
 			<ol>
 				<li>
-					Give the sync bot the <strong>Send Messages</strong> and <strong>Attach Files</strong> permissions in the
-					channel. In a thread, it needs <strong>Send Messages in Threads</strong> instead of Send Messages.
+					Give the Initiative Leap bot the <strong>Send Messages</strong> and <strong>Attach Files</strong> permissions
+					in the channel. In a thread, it needs <strong>Send Messages in Threads</strong> instead of Send Messages.
 				</li>
 				<li>
-					Type <code>/map link</code> in the channel or thread of the combat. You get a code which only you can see.
+					Type this in the channel or thread of the combat. You get a code which only you can see.
+					<div class="code">
+						<pre><code>/map link</code></pre>
+					</div>
 				</li>
 				<li>
 					In the extension, choose that channel and enter the code under <strong>Map in Discord</strong>. Only the GM
@@ -441,59 +721,100 @@
 				</li>
 				<li>Press <strong>Preview</strong> and check the picture. Then press <strong>Start</strong>.</li>
 			</ol>
-			<p>Choose when the map is posted under <strong>Post the map</strong>:</p>
+			<p>
+				To stop sharing, press <strong>Stop</strong> in the extension or type <code>/map unlink</code> in the channel.
+			</p>
+			<blockquote class="warning">
+				<p>
+					<strong>Keep the room open.</strong> The picture is drawn in the GM's open Owlbear tab, in the browser that is
+					linked, with that channel selected. When no such tab is open, the bot says in the channel that it tried to
+					post the map. With automatic posting, it says so about 10 seconds after a turn, and not again until the map
+					was posted or a new combat starts.
+				</p>
+			</blockquote>
+
+			<h3>Choose when it is posted</h3>
+			<figure>
+				<img
+					src="screenshots/map-settings.webp"
+					alt="Map in Discord in the extension, with the two choices under Post the map and a checkbox to add a close-up."
+					width="582"
+					height="228"
+					loading="lazy"
+				/>
+			</figure>
 			<dl>
 				<dt>Automatically, at every turn and move</dt>
-				<dd>A new picture follows at the start of every turn and after tokens move, without a notification.</dd>
+				<dd>
+					A new picture follows at the start of every turn, and once tokens that moved have stood still for about 6
+					seconds. There is no notification. Moves of hidden tokens and tokens in the fog don't post anything. Changes
+					to the fog show up in the next picture, or when you press <strong>Post now</strong>.
+				</dd>
 				<dt>Only when someone types <code>/map show</code></dt>
 				<dd>
 					Nothing is posted until someone in the channel uses that command. The answer has the map, whose turn it is,
 					the distances, and a link to Avrae's initiative.
 				</dd>
 			</dl>
-			<p>Everyone in the channel can use <code>/map show</code>, also when the map is posted automatically.</p>
+
+			<h3>Commands for players</h3>
+			<p>Everyone in the channel can ask for the map, also when it is posted automatically:</p>
+			<div class="code">
+				<pre><code>/map show</code></pre>
+			</div>
+			<p>Or for the map around their own character, with the distances from it:</p>
+			<div class="code">
+				<pre><code>/map me</code></pre>
+			</div>
 			<p>
-				<code>/map me</code> shows the map around your own character, with the distances from it. Only you see the
-				answer, and it doesn't replace the map in the channel. The bot knows which character is yours once Avrae has
-				announced its turn. Until then, or if you play more than one, pick it under <strong>character</strong>. The bot
-				remembers that for the channel. The picture shows no more than <code>/map show</code> does. If your character's
-				token is hidden or in the fog, or doesn't match a name in Avrae, there is no personal map.
+				Only you see the answer to <code>/map me</code>, and it doesn't replace the map in the channel. The bot knows
+				which character is yours once Avrae has announced its turn. Until then, or if you play more than one, pick it
+				under <strong>character</strong>. The bot remembers that for the channel.
 			</p>
 			<p>
-				Posts and answers with the map can have a link to your Owlbear room, so anyone who can read the channel can open
-				it. Owlbear doesn't tell extensions the address, so copy it from your browser and paste it once under
-				<strong>Map in Discord</strong>. It is saved in the room. If you rename the room, paste the new address.
+				The picture shows no more than <code>/map show</code> does. If your character's token is hidden or in the fog,
+				or doesn't match a name in Avrae, there is no personal map.
 			</p>
+
+			<h3>What is in a post</h3>
+			<ul>
+				<li>
+					<strong>Distances:</strong> the message lists how far the 10 nearest tokens are from the one whose turn it is,
+					and the picture shows the distance next to the name of every token.
+				</li>
+				<li>
+					<strong>A close-up:</strong> on a large map, tokens can be too small to see on a phone. The bot then adds a
+					second picture, zoomed in on the tokens in the initiative, or on all tokens when none of them match. It is
+					left out when the tokens are far apart. You can turn it off with
+					<strong>Add a close-up when tokens are small on the map</strong>.
+				</li>
+				<li>
+					<strong>A link to your room:</strong> only if you want one, as anyone who can read the channel can open it.
+					Owlbear doesn't tell extensions the address, so copy it from your browser and paste it once under
+					<strong>Map in Discord</strong>. It is saved in the room. If you rename the room, paste the new address.
+				</li>
+			</ul>
+			<blockquote>
+				<p>
+					<strong>How distances are measured:</strong> with the grid scale and measurement of your scene. On a square
+					grid, large tokens are measured from their nearest square. On a hex grid, it is from middle to middle.
+					Elevation is not included. There are no distances when players can't see the token whose turn it is, when
+					several tokens share the turn, or on isometric grids. Tokens without a text label only have their distance on
+					the picture.
+				</p>
+			</blockquote>
+
+			<h3>What stays hidden</h3>
 			<p>
-				The picture is drawn in the GM's open Owlbear tab, in the browser that is linked, with that channel selected.
-				When no such tab is open, the bot says in the channel that it tried to post the map. With automatic posting, it
-				says so about 10 seconds after a turn, and not again until the map was posted or a new combat starts.
+				Hidden tokens and everything in the fog are left out. Pictures are close to what players see in Owlbear, but not
+				an exact copy. When fog shapes overlap, the picture can show less than Owlbear does.
 			</p>
-			<p>
-				When tokens move during a turn, a new picture follows once they have stood still for about 6 seconds. Moves of
-				hidden tokens and tokens in the fog don't post anything. Changes to the fog show up in the next picture, or when
-				you press <strong>Post now</strong>. To stop sharing, press <strong>Stop</strong> in the extension or type
-				<code>/map unlink</code> in the channel.
-			</p>
-			<p>
-				On a large map, tokens can be too small to see on a phone. The bot then adds a second picture below the map,
-				zoomed in on the tokens in the initiative, or on all tokens when none of them match. It is left out when the
-				tokens are far apart. You can turn it off with <strong>Add a close-up when tokens are small on the map</strong>.
-			</p>
-			<p>
-				The message also lists how far the 10 nearest tokens are from the one whose turn it is. The picture shows the
-				distance next to the name of every token. Distances use the grid scale and measurement of your scene. On a
-				square grid, large tokens are measured from their nearest square. On a hex grid, it is from middle to middle.
-				Elevation is not included. There are no distances when players can't see the token whose turn it is, when
-				several tokens share the turn, or on isometric grids. Tokens without a text label only have their distance on
-				the picture.
-			</p>
-			<p>
-				Hidden tokens and everything in the fog are left out. This only works with Owlbear's own fog. Nothing is posted
-				for scenes with Dynamic Fog or Smoke &amp; Spectre, or when something in the scene can't be read. The extension
-				then says why. Pictures are close to what players see in Owlbear, but not an exact copy. When fog shapes
-				overlap, the picture can show less than Owlbear does.
-			</p>
+			<blockquote class="warning">
+				<p>
+					<strong>This only works with Owlbear's own fog.</strong> Nothing is posted for scenes with Dynamic Fog or
+					Smoke &amp; Spectre, or when something in the scene can't be read. The extension then says why.
+				</p>
+			</blockquote>
 
 			<h2 id="names">Match names</h2>
 			<p>
@@ -501,16 +822,35 @@
 				spaces don't matter, so "Goblin 1" matches "goblin1". If you rename a token during combat, it is checked again
 				after a moment. The same goes for tokens you add.
 			</p>
+
+			<h3 id="links">Link different names</h3>
 			<p>
 				If the names differ, the GM can link them under <strong>Name Links</strong> in the extension: the Avrae
-				combatants are on the left, and you choose the Owlbear token on the right. Links are saved in the room and also
-				work in later combats. Tokens that share a name all show the same combatant.
+				combatants are on the left, and you choose the Owlbear token on the right.
 			</p>
-			<p id="missing">
+			<figure>
+				<img
+					src="screenshots/name-links.webp"
+					alt="Name Links in the extension. WO2 is linked to the token Grey Wolf, and the others say Same name."
+					width="588"
+					height="400"
+					loading="lazy"
+				/>
+				<figcaption>WO2 in Avrae now shows on the token called Grey Wolf.</figcaption>
+			</figure>
+			<p>
+				Links are saved in the room and also work in later combats. Tokens that share a name all show the same
+				combatant.
+			</p>
+
+			<h3 id="missing">Spot missing tokens</h3>
+			<p>
 				Combatants without a matching token get a crossed-out map pin in the initiative list and an orange choice under
-				Name Links. Only the GM sees this. The mark disappears when you rename, add or link a token. Dead combatants,
-				creatures at 0 HP and groups that Avrae shows as one line are not marked. Something without a token of its own,
-				like a lair action, is marked too, and you can ignore that.
+				Name Links. Only the GM sees this. The mark disappears when you rename, add or link a token.
+			</p>
+			<p>
+				Dead combatants, creatures at 0 HP and groups that Avrae shows as one line are not marked. Something without a
+				token of its own, like a lair action, is marked too, and you can ignore that.
 			</p>
 
 			<h3 id="place">Place missing tokens</h3>
@@ -519,20 +859,33 @@
 				<strong>Place</strong> to put a named token on the map for everyone in it, on free spots near the middle of your
 				view. Uncheck what needs no token, like a lair action.
 			</p>
+			<figure>
+				<img
+					src="screenshots/missing-tokens.webp"
+					alt="WO2 has a crossed-out map pin in the initiative list. Below it, Missing Tokens lists WO2 with the buttons Place 1 token and Choose image."
+					width="588"
+					height="290"
+					loading="lazy"
+				/>
+			</figure>
 			<ul>
 				<li>
 					Creatures are <strong>hidden from players</strong>, so that an ambush stays a secret. Show them in Owlbear
-					when they appear. Player characters are visible right away. Who counts as one is decided in the same way as
-					for the <a href="#how">armor class</a>, so check a creature you added with <code>-h True</code>.
+					when they appear. <a href="#player-characters">Player characters</a> are visible right away, so check a
+					creature you added with <code>-h True</code>.
 				</li>
 				<li><strong>Undo</strong> removes the tokens you just placed, until the next turn starts.</li>
 				<li>
 					Tokens are plain and one square large. To use a picture, press <strong>Choose image</strong> and pick one from
-					your own Owlbear library. It counts for every creature with the same letters, so an image for GO1 is also used
-					for GO2 and GO3, and it brings the size it has in your library. Your browser remembers it for this room. Avrae
-					can use the same letters for another creature later, so check the picture before you place it.
+					your own Owlbear library. It brings the size it has there, and your browser remembers it for this room.
 				</li>
 			</ul>
+			<blockquote>
+				<p>
+					<strong>One image for every creature with the same letters.</strong> An image for GO1 is also used for GO2 and
+					GO3. Avrae can use the same letters for another creature later, so check the picture before you place it.
+				</p>
+			</blockquote>
 			<p>
 				Images can't be loaded from 5etools directly, as that site doesn't let other websites read them. Images you add
 				to your Owlbear library do work, also for the <a href="#map">map in Discord</a>. Only use images you are allowed
@@ -540,10 +893,19 @@
 			</p>
 
 			<h2 id="buttons">Buttons</h2>
-			<dl>
+			<dl class="questions">
 				<dt>Show current turn (GM only)</dt>
 				<dd>
 					Moves your view to the token whose turn it is and briefly puts a ring around it. Players don't see this.
+					<figure>
+						<img
+							src="screenshots/current-turn.webp"
+							alt="A yellow ring around Tobin's token."
+							width="400"
+							height="330"
+							loading="lazy"
+						/>
+					</figure>
 				</dd>
 				<dt>Force a resync</dt>
 				<dd>Fetches the initiative again and redraws every matching token.</dd>
@@ -558,40 +920,85 @@
 			</dl>
 
 			<h2 id="problems">Problems</h2>
-			<dl>
+			<blockquote>
+				<p>
+					<strong>Not sure where to start?</strong> Type <code>/setup</code> in the channel where you play. The
+					Initiative Leap bot then checks its own permissions and those of Avrae.
+				</p>
+			</blockquote>
+			<dl class="questions">
 				<dt>"Server not found"</dt>
-				<dd>Check the server ID, and that the sync bot has been added to that server.</dd>
+				<dd>
+					Check the server ID, and that the Initiative Leap bot has been added to that server. The message goes away by
+					itself once the bot is added.
+				</dd>
 				<dt>"Can't reach Initiative Leap"</dt>
 				<dd>
 					The extension lost its connection and keeps trying to restore it. Tokens keep their last state until then.
 				</dd>
+				<dt>"Waiting for Discord", "Initiative Leap has an outage", "Can't load..."</dt>
+				<dd>
+					The problem is not in your room, so there is nothing you have to do. Tokens keep their last state, and catch
+					up by themselves once everything works again.
+				</dd>
+				<dt>"No access to this channel"</dt>
+				<dd>
+					The Initiative Leap bot can't read the channel, for example after its permissions changed. Type
+					<code>/setup</code> there to see what is missing. The message goes away by itself shortly after that is fixed.
+				</dd>
+				<dt>"Some tokens could not be updated"</dt>
+				<dd>
+					Owlbear did not accept a change to the tokens. Press <strong>Force a resync</strong> to draw them again.
+				</dd>
+				<dt>"Not everything started"</dt>
+				<dd>A part of the extension could not start, and the rest still works. Reload the room to try again.</dd>
 				<dt>"Waiting for the GM"</dt>
 				<dd>
-					Only players see this, when no GM is in the room. The initiative in the extension stays up to date, but tokens
-					are only updated by the GM's extension.
+					Only players see this, when no GM is in the room and players can't update the tokens. The initiative in the
+					extension stays up to date. To let players update the tokens too, the GM has to allow them to create and
+					delete attachments and text in the permissions of the Owlbear room.
 				</dd>
 				<dt>My channel or thread is not in the list</dt>
 				<dd>
-					Type <code>/setup</code> there to check the permissions. Then check that Avrae's initiative message is pinned.
-					If it isn't, give Avrae the <strong>Pin Messages</strong> permission or pin the message yourself. Also check
-					that the channel can be seen by the sync bot, and that the bot has been added if it is a private thread.
+					<ol>
+						<li>Type <code>/setup</code> there to check the permissions.</li>
+						<li>
+							Check that Avrae's initiative message is pinned. If it isn't, give Avrae the
+							<strong>Pin Messages</strong> permission or pin the message yourself.
+						</li>
+						<li>
+							Check that the channel can be seen by the Initiative Leap bot, and that the bot has been added if it is a
+							private thread.
+						</li>
+					</ol>
 				</dd>
 				<dt>A token shows nothing</dt>
 				<dd>
-					Check that it has a text label that matches the name in Avrae, or link it under Name Links. Then press
-					<strong>Force a resync</strong>.
+					Check that it has a text label that matches the name in Avrae, or
+					<a href="#links">link it under Name Links</a>. Then press <strong>Force a resync</strong>.
 				</dd>
 				<dt>"Avrae shortened the initiative"</dt>
 				<dd>
-					Avrae leaves things out of its message in large combats, and the extension shows what is missing. A group with
-					more than 7 combatants becomes one line, so its tokens keep their last known health, marked with "?". When the
-					message gets too long, armor class and conditions are left out for everyone, and tokens keep their last known
-					ones. Everything is up to date again once Avrae shows it. If the message is still too long after that, Avrae
-					can't update it at all, so remove combatants you no longer need.
-				</dd>
-				<dd>
-					If a whole group was added at once, the names in it are unknown. Link the group to its tokens under Name Links
-					to still see its turn.
+					Avrae leaves things out of its message in large combats, and the extension shows what is missing. Everything
+					is up to date again once Avrae shows it.
+					<ul>
+						<li>
+							A group with more than 7 combatants becomes one line, so its tokens keep their last known health, marked
+							with "?".
+						</li>
+						<li>
+							If a whole group was added at once, the names in it are unknown. Link the group to its tokens under Name
+							Links to still see its turn.
+						</li>
+						<li>
+							When the message gets too long, armor class and conditions are left out for everyone, and tokens keep
+							their last known ones.
+						</li>
+						<li>
+							If the message is still too long after that, Avrae can't update it at all, so remove combatants you no
+							longer need.
+						</li>
+					</ul>
 				</dd>
 				<dt>The tokens are not cleared after a combat</dt>
 				<dd>
@@ -614,6 +1021,12 @@
 				<a href="https://opengameart.org/content/95-game-icons">Sbed</a>, Skoll and Zeromancer, and used under the
 				<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> license. They were recolored and given an
 				outline. Each icon file names its own author.
+			</p>
+			<p>
+				The map in the screenshots is the forest from Manea's mini-maps by
+				<a href="https://manea.itch.io/maneas-mini-maps">Manea Roliste</a>, used under the
+				<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> license. It is cropped, with tokens
+				placed on it. The tokens are by Pan d&#322;uga ryba on <a href="https://opengameart.org">OpenGameArt</a> (CC0).
 			</p>
 		</main>
 

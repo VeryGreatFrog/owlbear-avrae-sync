@@ -1,4 +1,4 @@
-import type { MapMode } from "../app/mapTabs.js";
+import type { MapMode } from "../contract.js";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { collections } from "./database.js";
 
@@ -69,7 +69,7 @@ export const isLinked = async (channelId: string, token: string) =>
 
 /** Make the address of an Owlbear room again from its parts. The bot posts it in Discord, so it can't lead to anything else. */
 const parseRoomUrl = (value: unknown) => {
-	const [, id, name] = (typeof value === "string" && value.length <= 500 && value.match(/^https:\/\/www\.owlbear\.rodeo\/room\/([\w-]+)\/([^/?#]+)$/)) || [];
+	const [, id, name = ""] = (typeof value === "string" && value.length <= 500 && value.match(/^https:\/\/www\.owlbear\.rodeo\/room\/([\w-]+)\/([^/?#]+)$/)) || [];
 	if (id === undefined)
 		return undefined;
 	try {

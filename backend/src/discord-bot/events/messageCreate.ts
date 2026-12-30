@@ -1,6 +1,6 @@
-import type { Message } from "discord.js";
+import type { BotEvent } from "../modules.js";
 import { Events } from "discord.js";
-import { learnControllers } from "@/src/database/api.js";
+import { learnControllers } from "@/src/database/combats.js";
 import { avraeId } from "../avrae.js";
 
 /**
@@ -12,11 +12,11 @@ import { avraeId } from "../avrae.js";
  */
 export const readControllers = (content: string) =>
 	[...content.matchAll(/(?:^|```)\*\*(?:Initiative -?\d+ \(round -?\d+\)|Next up)\*\*: (.+) \(<@!?(\d+)>\)$/gm)]
-		.map(([, name, userId]) => ({ name: name.trim(), userId }));
+		.map(([, name = "", userId = ""]) => ({ name: name.trim(), userId }));
 
 export default {
 	name: Events.MessageCreate,
-	async execute(message: Message) {
+	async execute(message) {
 		// Announcements mention the player. The text itself has to be fetched, as the bot does not receive it.
 		if (message.author.id !== avraeId || message.mentions.users.size === 0)
 			return;
@@ -29,4 +29,4 @@ export default {
 			console.error("Could not read who has the turn: ", error);
 		}
 	}
-};
+} satisfies BotEvent<Events.MessageCreate>;

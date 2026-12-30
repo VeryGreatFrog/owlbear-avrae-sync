@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import IconUndo from "~icons/lucide/undo-2";
 import room from "../managers/ChannelConnection";
-import movement, { undoAllMoves, undoFrom, undoLastMoves } from "../managers/Movement";
+import movement, { undoAllMoves, undoFrom, undoLastMoves } from "../managers/movement/Movement";
 import { useIsGM } from "../useIsGM";
 
 const isGM = useIsGM();
@@ -68,13 +68,6 @@ label {
 	gap: 0.375rem;
 	font-size: 0.8125rem;
 	cursor: pointer;
-}
-
-input {
-	width: 1rem;
-	height: 1rem;
-	margin: 0;
-	accent-color: var(--accent);
 }
 
 .token {

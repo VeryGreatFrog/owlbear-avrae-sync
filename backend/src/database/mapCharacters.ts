@@ -1,4 +1,4 @@
-import type { Controller } from "./api.js";
+import type { Controller } from "./combats.js";
 import { collections } from "./database.js";
 
 /** The character which someone chose for their personal map */
@@ -30,5 +30,5 @@ export const findCharacter = async (channelId: string, userId: string, { combata
 	const players = own.filter(({ isPlayer }) => isPlayer);
 	const candidates = players.length > 0 ? players : own;
 	// With more of them, only the player knows which one is meant
-	return candidates.length === 1 ? candidates[0].name : undefined;
+	return candidates.length === 1 ? candidates[0]?.name : undefined;
 };
