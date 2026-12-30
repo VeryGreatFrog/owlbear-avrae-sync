@@ -203,7 +203,7 @@ const tokenManager = reactive({
 			await this.redrawDeselected();
 		}
 	},
-	/** Clear the tokens after a combat, except for the X on who died */
+	/** Clear the tokens after a combat, except for the skull on who died */
 	async finishCombat(followed?: FollowedCombat) {
 		// In a scene where the combat was not followed, a token can just have the same name
 		if (followed && !followed.isNew) {
@@ -399,7 +399,7 @@ const tokenManager = reactive({
 		watch(() => room.channelId, () => this.syncTokens(true));
 		this.syncTokens(true);
 	},
-	/** Remove what was drawn on the tokens in this scene. With `keepDead`, the X on dead creatures stays. */
+	/** Remove what was drawn on the tokens in this scene. With `keepDead`, the skull on dead creatures stays. */
 	async removeMarkers(keepDead = false) {
 		const markers = await OBR.scene.items.getItems(item => isMarker(item) && !(keepDead && getDeadCombatant(item) !== undefined));
 		if (markers.length > 0)

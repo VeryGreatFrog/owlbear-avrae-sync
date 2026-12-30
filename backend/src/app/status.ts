@@ -10,8 +10,11 @@ const timers = new Map<Dependency, ReturnType<typeof setTimeout>>();
 type StatusListener = (outage?: Dependency) => void;
 const listeners: StatusListener[] = [];
 
+/** Everything that can't be reached now */
+export const getOutages = () => [...outages];
+
 /** What can't be reached now, or nothing when everything works */
-export const getOutage = (): Dependency | undefined => [...outages][0];
+export const getOutage = (): Dependency | undefined => getOutages()[0];
 
 /** Run something when an outage starts or ends */
 export const onStatusChange = (listener: StatusListener) => {

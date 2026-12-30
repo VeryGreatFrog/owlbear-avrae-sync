@@ -90,6 +90,91 @@ export type GuildAnswer =
 	| { status: "ok"; data: GuildData }
 	| { status: "error"; reason: GuildProblem };
 
+/** What a tab tells about the room it is open in, to count the rooms with the extension */
+export interface RoomReport {
+	roomId: string;
+	/** What the room is connected to, or empty */
+	guildId: string;
+	channelId: string;
+}
+
+/** Something which went wrong in the extension */
+export interface ProblemReport {
+	message: string;
+	/** The error itself */
+	detail: string;
+}
+
+/** A Discord server with the bot, for the admin page */
+export interface AdminServer {
+	id: string;
+	/** Empty when Discord did not send it yet, because of an outage in the server */
+	name: string;
+	members: number;
+	/** When the bot was added, as a unix timestamp */
+	joinedAt: number;
+	/** Whether Discord has no outage in this server */
+	isAvailable: boolean;
+	/** How many rooms of the last 30 days are connected to it. Not set without a database. */
+	rooms?: number;
+	/** How many combats did not end, as far as known. Not set without a database. */
+	combats?: number;
+	/** The names of the channels with a combat which the bot has no access to */
+	blockedChannels: string[];
+	/** The names of the channels with a combat which was started without the alias */
+	unreadableChannels: string[];
+}
+
+/** How many Owlbear rooms had the extension open */
+export interface AdminRooms {
+	openNow: number;
+	lastDay: number;
+	lastWeek: number;
+	lastMonth: number;
+	lastYear: number;
+	/** Those of the last 30 days which are connected to a channel */
+	connected: number;
+}
+
+/** Something which went wrong, for the admin page */
+export interface AdminProblem {
+	key: string;
+	source: "backend" | "extension";
+	message: string;
+	/** The last error itself, or empty */
+	detail: string;
+	/** How often it happened */
+	count: number;
+	/** When it happened for the first and the last time, as unix timestamps */
+	firstAt: number;
+	lastAt: number;
+}
+
+/** The answer of the admin routes to who is not signed in */
+export interface AdminSignedOut {
+	error: "signedOut";
+	/** Whether DISCORD_CLIENT_SECRET is set, which signing in needs */
+	hasSecret: boolean;
+	/** The Discord application to sign in with. Not set until the bot has logged in. */
+	clientId?: string;
+}
+
+/** Why signing in to the admin page did not work */
+export type AdminSignInProblem = "notOwner" | "expired" | "wrongSecret" | "notReady" | "discord" | "tooMany";
+
+/** The answer of /api/admin/overview */
+export interface AdminOverview {
+	/** When the backend started, as a unix timestamp */
+	startedAt: number;
+	/** What can't be reached now */
+	outages: Dependency[];
+	/** Not set until the bot has logged in */
+	servers?: AdminServer[];
+	/** Not set without a database */
+	rooms?: AdminRooms;
+	problems: AdminProblem[];
+}
+
 /** When the map is posted: at every turn and move, only when someone asks for it, or not at all */
 export type MapMode = "automatic" | "request" | "off";
 
@@ -120,4 +205,6 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
 	getChannels: (guildId: string, answer: (answer: GuildAnswer) => void) => void;
 	mapSharing: (sharing: MapSharing, answer: (problem: "unlinked") => void) => void;
+	reportRoom: (report: RoomReport) => void;
+	reportProblem: (report: ProblemReport) => void;
 }

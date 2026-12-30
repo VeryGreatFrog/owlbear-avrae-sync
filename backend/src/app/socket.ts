@@ -3,6 +3,7 @@ import type { ClientToServerEvents, ServerToClientEvents } from "../contract.js"
 import { Server } from "socket.io";
 import { getChannels } from "../discord-bot/channels.js";
 import { trackMapTab } from "./mapTabs.js";
+import { trackReports } from "./reports.js";
 import { getOutage, onStatusChange } from "./status.js";
 
 type AppServer = Server<ClientToServerEvents, ServerToClientEvents>;
@@ -18,6 +19,7 @@ export const initSocket = (httpServer: HttpServer) => {
 		console.info("Socket connected");
 		socket.emit("status", getOutage() ?? "ok");
 		trackMapTab(socket);
+		trackReports(socket);
 
 		socket.on("getChannels", async (guildId: unknown, callback) => {
 			if (typeof guildId !== "string" || typeof callback !== "function")

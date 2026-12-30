@@ -71,7 +71,7 @@ export const updateMarkers = async (item: Image, combatant: CombatantData, cache
 };
 
 /**
- * Remove what is drawn on a token which belongs to nobody in the combat. Only the X of a dead combatant stays,
+ * Remove what is drawn on a token which belongs to nobody in the combat. Only the skull of a dead combatant stays,
  * unless that combatant is still in the combat, because then this token was renamed or unlinked.
  * @param item The token
  * @param markers What is on the token now
@@ -88,7 +88,7 @@ export const clearMarkers = async (item: Image, markers: Item[], combatantNames:
 	const hasDeadMarker = leftovers.length < markers.length;
 	return {
 		toAdd: missedDeath !== undefined && isGone(missedDeath) && !hasDeadMarker
-			? [buildDeadMarker(item, await OBR.scene.items.getItemBounds([item.id]), missedDeath, sceneDpi)]
+			? buildDeadMarker(item, await OBR.scene.items.getItemBounds([item.id]), missedDeath, sceneDpi)
 			: [],
 		toDelete: leftovers.map(({ id }) => id)
 	};

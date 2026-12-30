@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import dotenv from "dotenv";
 import express from "express";
+import { initAdmin } from "./src/app/admin.js";
 import { app } from "./src/app/app.js";
 import { initBot } from "./src/app/bot.js";
 import { initInitiative } from "./src/app/initiative.js";
@@ -10,17 +11,20 @@ import { initMapPictures } from "./src/app/mapPictures.js";
 import { handleError, requireDatabase } from "./src/app/middleware.js";
 import { initSocket } from "./src/app/socket.js";
 import { startDatabase } from "./src/database/database.js";
+import { watchLog } from "./src/database/problems.js";
 import client from "./src/discord-bot/client.js";
 import { login } from "./src/discord-bot/connection.js";
 import "./src/discord-bot/deploy-commands.js";
 
 dotenv.config();
+watchLog();
 const port = process.env.PORT ?? "3000";
 const frontendPath = path.resolve(process.env.frontendPath ?? "../extension");
 
 app.set("trust proxy", "loopback");
-// Does not need the database
+// These do not need the database
 initBot(client);
+initAdmin();
 app.use("/api", requireDatabase);
 initInitiative();
 initMapPictures(client);

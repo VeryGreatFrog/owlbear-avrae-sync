@@ -11,7 +11,7 @@ import { isCharacterToken } from "../tokens/Tokens";
 /** The names of these combatants, by the item ID of their token */
 export const missedDeaths = new Map<string, string>();
 
-/** Remember the tokens of combatants which died and left the combat while nobody had the room open, so that they still get an X */
+/** Remember the tokens of combatants which died and left the combat while nobody had the room open, so that they still get a skull */
 export const findMissedDeaths = async (deadNames: string[], combatantNames: string[]) => {
 	if (deadNames.length === 0)
 		return;
@@ -23,7 +23,7 @@ export const findMissedDeaths = async (deadNames: string[], combatantNames: stri
 	}
 };
 
-/** Put an X on these tokens, for when the combat ended before that could be done */
+/** Put a skull on these tokens, for when the combat ended before that could be done */
 export const drawMissedDeaths = async () => {
 	if (missedDeaths.size === 0)
 		return;
@@ -36,5 +36,5 @@ export const drawMissedDeaths = async () => {
 		buildDeadMarker(item, await OBR.scene.items.getItemBounds([item.id]), missedDeaths.get(item.id) ?? "", sceneDpi)));
 	missedDeaths.clear();
 	if (toAdd.length > 0)
-		await OBR.scene.items.addItems(toAdd);
+		await OBR.scene.items.addItems(toAdd.flat());
 };

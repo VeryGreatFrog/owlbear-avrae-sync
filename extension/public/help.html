@@ -440,7 +440,7 @@
 			<figure>
 				<img
 					src="screenshots/tokens.webp"
-					alt="A forest map with six tokens. They have health bars, armor classes and effect icons. An arrow points at Pip, and a dead wolf has a red X."
+					alt="A forest map with six tokens. They have health bars, armor classes and effect icons. An arrow points at Pip, and a dead wolf has a white skull."
 					width="1208"
 					height="900"
 				/>
@@ -460,6 +460,7 @@
 					<li><a href="#buttons">Buttons</a></li>
 					<li><a href="#problems">Problems</a></li>
 					<li><a href="#support">Questions and support</a></li>
+					<li><a href="#privacy">What the server keeps</a></li>
 					<li><a href="#credits">Credits</a></li>
 				</ul>
 			</details>
@@ -505,25 +506,22 @@
 					<img src="screenshots/token-dead.webp" alt="" width="80" height="80" loading="lazy" />
 					<dt>Dead</dt>
 					<dd>
-						A red X, which stays after the combat. It disappears when the creature is healed in Avrae, when a living
-						combatant with the same name joins, or when you press <strong>Clear</strong>.
+						A white skull on a dark token, which stays after the combat. It disappears when the creature is healed in
+						Avrae, when a living combatant with the same name joins, or when you press <strong>Clear</strong>.
 					</dd>
 				</div>
 				<div>
 					<img src="screenshots/token-down.webp" alt="" width="80" height="80" loading="lazy" />
 					<dt>Down</dt>
 					<dd>
-						A white heart on a darkened token, for unhidden creatures (characters) at 0 HP. It
-						disappears when they are healed. Avrae doesn't show death saves in the initiative, so a character who died
-						keeps the heart.
+						A white heart on a darkened token, for unhidden creatures (characters) at 0 HP. It disappears when they are
+						healed. Avrae doesn't show death saves in the initiative, so a character who died keeps the heart.
 					</dd>
 				</div>
 				<div>
 					<img src="screenshots/token-armor-class.webp" alt="" width="80" height="80" loading="lazy" />
 					<dt>Armor class</dt>
-					<dd>
-						A small shield in the top right corner of the token, only for unhidden creatures (characters).
-					</dd>
+					<dd>A small shield in the top right corner of the token, only for unhidden creatures (characters).</dd>
 				</div>
 				<div>
 					<img src="screenshots/token-effects.webp" alt="" width="80" height="80" loading="lazy" />
@@ -670,10 +668,10 @@
 				<li>
 					The top of the extension turns green and says <strong>Live</strong>. The tokens are filled in right away and
 					follow every change in Avrae, as long as someone has the room open. When a combatant leaves the combat, its
-					token is cleared, except for the X on a dead creature.
+					token is cleared, except for the skull on a dead creature.
 				</li>
 				<li>
-					End the combat in Discord. The tokens are cleared, except for the X on dead creatures.
+					End the combat in Discord. The tokens are cleared, except for the skull on dead creatures.
 					<div class="code">
 						<pre><code>!init end</code></pre>
 					</div>
@@ -1007,9 +1005,10 @@
 				<dd>Fetches the initiative again and redraws every matching token.</dd>
 				<dt>Clear</dt>
 				<dd>
-					Removes all health bars, armor classes, conditions, turn markers, hearts, movement and the X on dead creatures
-					from the scene. Tokens stay where they are. Press <strong>Force a resync</strong> to bring everything except
-					the movement back for everyone who is still in the combat. New moves are counted from where the token is then.
+					Removes all health bars, armor classes, conditions, turn markers, hearts, movement and the skull on dead
+					creatures from the scene. Tokens stay where they are. Press <strong>Force a resync</strong> to bring
+					everything except the movement back for everyone who is still in the combat. New moves are counted from where
+					the token is then.
 				</dd>
 				<dt>Clear &amp; Stop</dt>
 				<dd>Does the same, and also disconnects the channel. Use it as the GM.</dd>
@@ -1115,15 +1114,23 @@
 
 			<h2 id="support">Questions and support</h2>
 			<p>
-				Do you have a question or an idea, or did you find a bug? <a href="https://discord.gg/YS7BfGGzDv">Join the Discord server</a>.
-				It is the server of Bestiary Builder, and Initiative Leap has its own channel there.
+				Do you have a question or an idea, or did you find a bug?
+				<a href="https://discord.gg/YS7BfGGzDv">Join the Discord server</a>. It is the server of Bestiary Builder, and
+				Initiative Leap has its own channel there.
 			</p>
 			<blockquote>
 				<p>
-					<strong>Something not working?</strong> Look under <a href="#problems">Problems</a> first. If that doesn't help,
-					say what you did and which message you see. A screenshot of the extension helps too.
+					<strong>Something not working?</strong> Look under <a href="#problems">Problems</a> first. If that doesn't
+					help, say what you did and which message you see. A screenshot of the extension helps too.
 				</p>
 			</blockquote>
+
+			<h2 id="privacy">What the server keeps</h2>
+			<p>
+				To count how many rooms use Initiative Leap, the server remembers which Discord server and channel a room is
+				connected to and when it was last open, for a year. It can't tell from this which room it was, or who was in it.
+				When something in the extension fails, it also sends the error to the server, which keeps it for 30 days.
+			</p>
 
 			<h2 id="credits">Credits</h2>
 			<p>

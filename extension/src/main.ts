@@ -7,13 +7,16 @@ import tokenManager from "./managers/combat/TokenManager.ts";
 import { reportFailure, startPart } from "./managers/Failures.ts";
 import mapPicture from "./managers/map/MapPicture.ts";
 import { initMovement } from "./managers/movement/Movement.ts";
+import { initFailureReports, initRoomReport } from "./managers/Reports.ts";
 import { initCopyTargets } from "./managers/tokens/CopyTargets.ts";
 import { initTokenPlacing } from "./managers/tokens/TokenPlacing.ts";
 import "./style.css";
 import "./socket.ts";
 
 OBR.onReady(async () => {
+	initFailureReports();
 	await startPart("the connection of this room", async () => room.init());
+	initRoomReport();
 	await startPart("updating tokens", async () => tokenManager.init());
 	await startPart("copying targets", initCopyTargets);
 	await startPart("movement", initMovement);

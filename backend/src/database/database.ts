@@ -1,16 +1,23 @@
 import type { Collection } from "mongodb";
 import type { InitData } from "./combats.js";
 import type { MapLink, MapPicture } from "./mapLinks.js";
+import type { Problem } from "./problems.js";
+import type { Room } from "./rooms.js";
 import { MongoClient, ServerApiVersion } from "mongodb";
 import { setWorking } from "../app/status.js";
 
 const retryDelayMs = 10_000;
+// How long to keep what is only for the admin page
+const problemDays = 30;
+const roomDays = 365;
 
 /** Not set until the database was reached for the first time */
 export const collections: {
 	activeInits?: Collection<InitData>;
 	mapLinks?: Collection<MapLink>;
 	mapPictures?: Collection<MapPicture>;
+	problems?: Collection<Problem>;
+	rooms?: Collection<Room>;
 } = {};
 
 /** The filter for combats which did not end */
@@ -25,6 +32,20 @@ const loadMessageCache = async () => {
 	for (const { messageId } of inits)
 		trackedMessageCache.add(messageId);
 	console.info(`MongoDB: Loaded ${trackedMessageCache.size} messages to the cache to watch.`);
+};
+
+/** Let the database remove what is old by itself, and keep one entry per room and problem */
+const prepareAdminData = async () => {
+	const daySeconds = 24 * 60 * 60;
+	try {
+		await collections.problems?.createIndex({ key: 1 }, { unique: true });
+		await collections.problems?.createIndex({ lastAt: 1 }, { expireAfterSeconds: problemDays * daySeconds });
+		await collections.rooms?.createIndex({ roomHash: 1 }, { unique: true });
+		await collections.rooms?.createIndex({ lastSeenAt: 1 }, { expireAfterSeconds: roomDays * daySeconds });
+	}
+	catch (error) {
+		console.error("Could not prepare the database for the admin page: ", error);
+	}
 };
 
 const createClient = () => new MongoClient(process.env.MONGO_DB_CONNECTION ?? "", {
@@ -57,7 +78,10 @@ export const startDatabase = async () => {
 		collections.activeInits = database.collection("activeInits", { ignoreUndefined: true });
 		collections.mapLinks = database.collection("mapLinks");
 		collections.mapPictures = database.collection("mapPictures");
+		collections.problems = database.collection("problems");
+		collections.rooms = database.collection("rooms");
 		await loadMessageCache();
+		await prepareAdminData();
 
 		client.on("topologyDescriptionChanged", ({ newDescription }) =>
 			setWorking("database", [...newDescription.servers.values()].some(({ isWritable }) => isWritable)));

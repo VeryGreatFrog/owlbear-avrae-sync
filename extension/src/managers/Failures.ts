@@ -11,20 +11,33 @@ export const failures = reactive({
 	parts: [] as string[]
 });
 
+type FailureListener = (message: string, error: unknown) => void;
+const listeners: FailureListener[] = [];
+
+/** Run something when anything goes wrong */
+export const onFailure = (listener: FailureListener) => {
+	listeners.push(listener);
+};
+
+const logFailure = (message: string, error: unknown) => {
+	console.error(message, error);
+	listeners.forEach(listener => listener(message, error));
+};
+
 /** Start a part of the extension. When that fails, the other parts still work. */
 export const startPart = async (part: string, start: () => Promise<void> | void) => {
 	try {
 		await start();
 	}
 	catch (error) {
-		console.error(`Could not start this part: ${part}`, error);
+		logFailure(`Could not start this part: ${part}`, error);
 		failures.parts.push(part);
 	}
 };
 
 /** Tell the user that something they just did went wrong */
 export const reportFailure = (error: unknown) => {
-	console.error("Something went wrong", error);
+	logFailure("Something went wrong", error);
 	if (Date.now() - lastNotificationMs < notificationIntervalMs)
 		return;
 	lastNotificationMs = Date.now();

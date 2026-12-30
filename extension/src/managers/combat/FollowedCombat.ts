@@ -7,7 +7,7 @@ const followedKey = getPluginId("followedCombat");
 interface SavedCombat {
 	/** The combat, as the backend calls it */
 	id: string;
-	/** Everyone whose death was already shown. An X which the GM removed after that should not come back. */
+	/** Everyone whose death was already shown. A skull which the GM removed after that should not come back. */
 	dead: string[];
 }
 

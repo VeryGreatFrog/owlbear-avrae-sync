@@ -10,6 +10,8 @@ export default {
 	build: {
 		outDir: "../build/extension",
 		emptyOutDir: true,
+		// The extension itself, and the admin page
+		rolldownOptions: { input: ["index.html", "admin.html"] },
 	},
 	server: {
 		// Vite only allows localhost origins by default, but Owlbear loads the manifest and images cross-origin

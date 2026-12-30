@@ -39,7 +39,10 @@ Nothing is sent back to Avrae.
 | --- | --- |
 | `contract.ts` | The types of everything the backend and the extension send each other |
 | `app/` | The web server: routes, the socket and everything for the map in Discord (`map*.ts`) |
+| `app/admin.ts` | The data of the admin page. How to sign in is only in `app/adminSession.ts`. |
+| `app/reports.ts` | What open extensions tell about their room and what failed in it |
 | `app/status.ts` | Whether the database and Discord can be reached |
+| `database/problems.ts` | Remembers every error and warning that is logged |
 | `database/` | Reading and saving combats, and the links for the map |
 | `discord-bot/` | The bot: logging in, catching up and registering commands |
 | `discord-bot/events/`, `discord-bot/commands/` | One file per Discord event or slash command, which `client.ts` loads by itself |
@@ -51,6 +54,8 @@ Nothing is sent back to Avrae.
 | `main.ts` | Starts every part, so that the others still work when one fails |
 | `socket.ts` | The connection to the backend |
 | `components/` | The parts of the extension window |
+| `admin/` | The admin page, which is a page of its own (`admin.html`) and does not run in Owlbear |
+| `managers/Reports.ts` | Tells the backend which room this is and what failed |
 | `managers/ChannelConnection.ts` | The Discord server and channel that the room is connected to |
 | `managers/combat/TokenManager.ts` | Keeps the tokens up to date |
 | `managers/combat/Drawer.ts` | Decides whose extension draws on the tokens |
@@ -84,8 +89,11 @@ The types are in `backend/src/contract.ts`, except for those of the map routes.
 | `POST /api/map/link` | Trades a code from `/map link` for a token |
 | `DELETE /api/map/link/:channelId` | Removes the link of this browser |
 | `POST /api/map/picture/:channelId` | Posts a picture of the map |
+| `POST /api/admin/session` | Signs in to the admin page with a code from Discord, and sets a cookie. `DELETE` signs out. |
+| `GET /api/admin/overview` | Everything on the admin page |
+| `DELETE /api/admin/problems/:key` | Clears a problem |
 
-The last two need the token as `Authorization: Bearer <token>`. During an outage of the database, every route except `/api/bot` answers with status 503 and `{ "error": "database" }`. `/api/bot` does that with `"discord"` until the bot has logged in.
+The last two need that cookie, and also answer during an outage. The two before the admin routes need the token as `Authorization: Bearer <token>`. During an outage of the database, every route except `/api/bot` and the admin routes answers with status 503 and `{ "error": "database" }`. `/api/bot` does that with `"discord"` until the bot has logged in.
 
 | Socket event | From | What it says |
 | --- | --- | --- |
@@ -94,6 +102,8 @@ The last two need the token as `Authorization: Bearer <token>`. During an outage
 | `updateGuild` | Backend | The channels of a server may have changed |
 | `drawMap` | Backend | Asks a tab for a picture of the map |
 | `getChannels` | Extension | Asks for the channels of a server |
+| `reportRoom` | Extension | Which room this is and what it is connected to, to count the rooms |
+| `reportProblem` | Extension | Something failed |
 | `mapSharing` | Extension | Which channel this tab can draw the map for |
 
 Anyone can connect to the backend, so it has to check everything it receives.
@@ -106,6 +116,8 @@ In the database `avraesync`:
 | --- | --- |
 | `activeInits` | The last combat of each channel, which is kept after it ended until the next one |
 | `mapLinks` | Which browsers may post the map in a channel. It only has a hash of each token. |
+| `rooms` | When each room with the extension was last open, and what it is connected to. It only has a hash of the ID, as anyone with the ID can open the room. MongoDB removes it after a year. |
+| `problems` | What went wrong and how often. MongoDB removes it after 30 days. |
 | `mapPictures` | The messages with the last picture and notice in a channel, to replace them |
 
 In Owlbear and the browser:
@@ -113,7 +125,7 @@ In Owlbear and the browser:
 | Place | What is in it |
 | --- | --- |
 | The room | The connected server and channel, name links, whether movement is shown, and the address of the room |
-| The scene | Which combat its tokens show with who already got an X, and the moves of the current turn |
+| The scene | Which combat its tokens show with who already got a skull, and the moves of the current turn |
 | The items in a scene | Which markers belong to this extension, and the last move that was taken back |
 | The browser of the GM | The token and choices for the map in Discord, and the images for new tokens |
 
@@ -130,11 +142,11 @@ Discord does not repeat every change that the bot missed, and nobody has to keep
 
 It looks in the last 100 messages, and in the pinned ones as Avrae may have pinned a combat that is further back. It ignores combats that did not change for 7 days, as most likely nobody ended those.
 
-**The extension** asks for the combat when a room or scene opens, and when the connection is back. The scene remembers which combat its tokens show (`managers/combat/FollowedCombat.ts`). When that is another one now, the old markers are removed first. Creatures that died in the meantime still get their X, but an X that the GM removed does not come back.
+**The extension** asks for the combat when a room or scene opens, and when the connection is back. The scene remembers which combat its tokens show (`managers/combat/FollowedCombat.ts`). When that is another one now, the old markers are removed first. Creatures that died in the meantime still get their X, but a skull that the GM removed does not come back.
 
 This works the same for a player when there is no GM in the room, unless the room does not let players create and delete attachments and text. A GM who comes in takes over and draws everything again. The moves of the current turn are only tracked by a GM.
 
-One case is not covered: when a combat ended and a new one started in the meantime, creatures that died in the old one get no X.
+One case is not covered: when a combat ended and a new one started in the meantime, creatures that died in the old one get no skull.
 
 ## When something fails
 
