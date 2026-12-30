@@ -3,10 +3,10 @@ import { getRoomUrl } from "../database/mapLinks.js";
 // How many tokens are listed with their distance, and how long that list can be
 const maxDistances = 10;
 const maxDistancesLength = 1200;
-export const describeTurn = ({ round, names }) => {
+export const describeTurn = ({ round, names: [name, ...others] }) => {
     const parts = [
         ...round > 0 ? [`**Round ${round}**`] : [],
-        ...names.length === 1 ? [`${escapeMarkdown(names[0])}'s turn`] : []
+        ...name !== undefined && others.length === 0 ? [`${escapeMarkdown(name)}'s turn`] : []
     ];
     return parts.join(" · ") || "The map";
 };

@@ -1,0 +1,29 @@
+import { PermissionFlagsBits } from "discord.js";
+import { collections } from "../database/database.js";
+import { getReadyClient } from "./readyClient.js";
+const isBlocked = (guild, channelId) => {
+    const channel = guild.channels.cache.get(channelId);
+    const { me } = guild.members;
+    // Archived threads are not in the cache, which says nothing about the access to them
+    return Boolean(channel && me && !channel.permissionsFor(me).has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory]));
+};
+/** Get the channels of a server in which there is or was a combat, or nothing when the bot is not in that server */
+export const getChannels = async (guildId) => {
+    console.info("Getting data for ", guildId);
+    const guild = getReadyClient()?.guilds.cache.get(guildId);
+    if (!guild)
+        return undefined;
+    if (!guild.available)
+        throw new Error("Discord has an outage in this server");
+    const inits = await collections.activeInits?.find({ guildId, channelName: { $exists: true, $ne: "" } }, { projection: { _id: 0, channelId: 1, categoryName: 1, channelName: 1, endedAt: 1 } }).toArray() ?? [];
+    const channels = {};
+    const endedChannels = {};
+    for (const { channelId, categoryName, channelName, endedAt } of inits) {
+        if (endedAt === undefined)
+            (channels[categoryName] ??= {})[channelId] = channelName;
+        else
+            endedChannels[channelId] = channelName;
+    }
+    const blockedChannels = inits.map(({ channelId }) => channelId).filter(id => isBlocked(guild, id));
+    return { metadata: { guildName: guild.name }, channels, endedChannels, blockedChannels };
+};

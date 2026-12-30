@@ -8,15 +8,12 @@
 	"main": "index.js",
 	"scripts": {
 		"test": "echo \"Error: no test specified\" && exit 1",
-		"build": "tsc && tsc-alias"
+		"build": "tsc && tsc-alias",
+		"typecheck": "tsc --noEmit",
+		"lint": "eslint ."
 	},
 	"dependencies": {
-		"@antfu/eslint-config": "^11.0.0",
-		"@types/compression": "^1.8.1",
-		"@types/cookie-parser": "^1.4.10",
-		"body-parser": "^2.4.0",
 		"compression": "^1.8.2",
-		"cookie-parser": "^1.4.7",
 		"cors": "^2.8.6",
 		"discord.js": "^14.29.0",
 		"dotenv": "^18.0.10",
@@ -27,10 +24,11 @@
 		"socket.io": "^4.8.4"
 	},
 	"devDependencies": {
+		"@antfu/eslint-config": "^11.0.0",
+		"@types/compression": "^1.8.1",
 		"@types/cors": "^2.8.19",
 		"@types/express": "^5.0.6",
 		"@types/node": "^22.20.8",
-		"dotenv-cli": "^11.1.0",
 		"eslint": "^10.17.0",
 		"tsc-alias": "^1.9.13",
 		"tsx": "^4.23.18",

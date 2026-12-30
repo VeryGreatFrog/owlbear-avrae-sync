@@ -1,5 +1,5 @@
 import { Events } from "discord.js";
-import { learnControllers } from "../../database/api.js";
+import { learnControllers } from "../../database/combats.js";
 import { avraeId } from "../avrae.js";
 /**
  * Read who controls a combatant. Avrae only says so when it announces a turn:
@@ -9,7 +9,7 @@ import { avraeId } from "../avrae.js";
  * A group with more than one player is left out, as it does not say who has which combatant.
  */
 export const readControllers = (content) => [...content.matchAll(/(?:^|```)\*\*(?:Initiative -?\d+ \(round -?\d+\)|Next up)\*\*: (.+) \(<@!?(\d+)>\)$/gm)]
-    .map(([, name, userId]) => ({ name: name.trim(), userId }));
+    .map(([, name = "", userId = ""]) => ({ name: name.trim(), userId }));
 export default {
     name: Events.MessageCreate,
     async execute(message) {

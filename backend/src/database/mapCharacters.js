@@ -12,5 +12,5 @@ export const findCharacter = async (channelId, userId, { combatants, controllers
     const players = own.filter(({ isPlayer }) => isPlayer);
     const candidates = players.length > 0 ? players : own;
     // With more of them, only the player knows which one is meant
-    return candidates.length === 1 ? candidates[0].name : undefined;
+    return candidates.length === 1 ? candidates[0]?.name : undefined;
 };

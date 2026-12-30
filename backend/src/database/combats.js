@@ -1,13 +1,14 @@
-import { app } from "../app/app.js";
 import { broadcastInit, getIO } from "../app/socket.js";
+import { createQueue } from "../helper.js";
 import { activeOnly, collections, trackedMessageCache } from "./database.js";
-import { isLikelyPlayer, readInitiative, toResponse } from "./initiative.js";
+import { isLikelyPlayer, readInitiative, toResponse, updateDead } from "./initiative.js";
 // Changes build on the state before them, so they have to run one at a time
-let changeQueue = Promise.resolve();
-const enqueue = async (change) => {
-    changeQueue = changeQueue.then(change).catch(error => console.error("Could not change the initiative: ", error));
-    return changeQueue;
-};
+const queueChange = createQueue();
+const enqueue = async (change) => queueChange(async () => {
+    if (!collections.activeInits)
+        throw new Error("There is no database yet");
+    await change();
+}).catch(error => console.error("Could not change the initiative: ", error));
 const turnListeners = [];
 /** Run something when the turn changes in a combat */
 export const onTurn = (listener) => {
@@ -15,6 +16,7 @@ export const onTurn = (listener) => {
 };
 /** Initiatives which were saved before the state, or the round in it, was tracked are read from their message */
 const getState = ({ content, state }) => state?.round !== undefined ? state : readInitiative(content, state);
+const getCombatId = ({ combatId, messageId }) => combatId ?? messageId;
 const getCurrentNames = ({ combatants }) => combatants.filter(({ isCurrentTurn }) => isCurrentTurn).map(({ name }) => name);
 /** The round and whose turn it is, as text which can be compared. Empty when it is nobody's turn. */
 const describeTurn = (state) => {
@@ -31,7 +33,14 @@ export const insertInit = async (init) => enqueue(async () => {
     // Avrae moves a running combat to a new message when the initiative is rerolled
     const previous = known.find(({ endedAt }) => endedAt === undefined);
     const state = readInitiative(content, previous ? getState(previous) : undefined);
-    await collections.activeInits?.insertOne({ ...init, lastUpdated: Date.now(), state, controllers: previous?.controllers });
+    await collections.activeInits?.insertOne({
+        ...init,
+        lastUpdated: Date.now(),
+        state,
+        combatId: previous ? getCombatId(previous) : messageId,
+        dead: updateDead(previous?.dead ?? [], state),
+        controllers: previous?.controllers
+    });
     trackedMessageCache.add(messageId);
     await collections.activeInits?.deleteMany({ _id: { $in: known.map(({ _id }) => _id) } });
     known.filter(other => other.messageId !== messageId).forEach(other => trackedMessageCache.delete(other.messageId));
@@ -45,7 +54,7 @@ export const updateInit = async (messageId, content) => enqueue(async () => {
         return;
     const before = getState(current);
     const state = readInitiative(content, before);
-    await collections.activeInits?.updateMany(active, { $set: { content, state } });
+    await collections.activeInits?.updateMany(active, { $set: { content, state, dead: updateDead(current.dead ?? [], state) } });
     broadcastInit(current.channelId);
     const turn = describeTurn(state);
     if (turn !== "" && turn !== describeTurn(before))
@@ -97,21 +106,13 @@ export const getActiveTurn = async (channelId) => {
         controllers: current.controllers ?? []
     };
 };
-/** Has to be called after the middleware is loaded, as this route needs the rate limit and the security headers */
-export const initApi = () => {
-    app.get("/api/getInit/:id", async (req, res) => {
-        try {
-            const init = await collections.activeInits?.findOne({ channelId: req.params.id, channelName: { $ne: "" } });
-            if (!init)
-                res.json({ error: "No initiative for that channel found" });
-            else if (init.endedAt !== undefined)
-                res.json({ ended: true });
-            else
-                res.json(toResponse(getState(init)));
-        }
-        catch (error) {
-            console.error("Could not get the initiative: ", error);
-            res.status(500).json({ error: "Unknown server error occurred, please try again." });
-        }
-    });
+/** What the extension gets to know about a channel */
+export const getInitiativeAnswer = async (channelId) => {
+    const init = await collections.activeInits?.findOne({ channelId, channelName: { $ne: "" } });
+    if (!init)
+        return { error: "No initiative for that channel found" };
+    const history = { combatId: getCombatId(init), dead: init.dead ?? [] };
+    return init.endedAt !== undefined
+        ? { ended: true, ...history }
+        : { ...toResponse(getState(init)), ...history };
 };

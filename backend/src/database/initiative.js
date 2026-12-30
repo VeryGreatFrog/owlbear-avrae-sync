@@ -23,8 +23,8 @@ export const isEnded = (content) => content.trimEnd().endsWith("```-----COMBAT E
 const parseHealth = (health) => {
     if (!health.includes("HP"))
         return { hpStatus: health.includes("None") ? "None" : health };
-    const [current, temp] = health.replace("HP", "").replace("temp", "").split(",");
-    const [hp, maxHp] = current.split("/");
+    const [current = "", temp = ""] = health.replace("HP", "").replace("temp", "").split(",");
+    const [hp = "", maxHp = ""] = current.split("/");
     return {
         hp: Number.parseInt(hp) || 0,
         maxHp: Number.parseInt(maxHp) || 0,
@@ -32,10 +32,10 @@ const parseHealth = (health) => {
     };
 };
 const parseCombatant = (combatant) => {
-    const name = combatant.match(/^#*\s*(?:-?\d+:\s*)?([^\s<]+(?:\s[^\s<]+)*)/)?.[1].replace("- ", "") ?? "";
+    const name = combatant.match(/^#*\s*(?:-?\d+:\s*)?([^\s<]+(?:\s[^\s<]+)*)/)?.[1]?.replace("- ", "") ?? "";
     const ac = combatant.match(/AC\s+(\d+)/)?.[1];
     // Effects can have brackets in their own name, so read up to the last one
-    const effects = combatant.match(/<[^<>]+>\s*\((.*)\)/)?.[1].replace(/^AC\s+\d+(?:,\s*|$)/, "");
+    const effects = combatant.match(/<[^<>]+>\s*\((.*)\)/)?.[1]?.replace(/^AC\s+\d+(?:,\s*|$)/, "");
     return {
         name,
         ...parseHealth(combatant.match(/<([^<>]+)>/)?.[1] ?? ""),
@@ -58,13 +58,13 @@ const parseList = (list) => {
             const header = text.match(/^(?:# *)?-?\d+: (.+)$/)?.[1];
             if (header === undefined)
                 continue;
-            const collapsed = header.match(/^(.+) \((\d+) combatants\)$/);
-            if (collapsed) {
+            const [, name, size] = header.match(/^(.+) \((\d+) combatants\)$/) ?? [];
+            if (name !== undefined && size !== undefined) {
                 group = undefined;
                 combatants.push({
-                    name: collapsed[1],
+                    name,
                     initiative,
-                    groupSize: Number.parseInt(collapsed[2]),
+                    groupSize: Number.parseInt(size),
                     isCurrentTurn: isCurrentTurn || undefined
                 });
             }
@@ -177,8 +177,14 @@ export const readInitiative = (content, previous) => {
  * A visible creature which the DM gave a name of its own can not be told apart. Its AC is also public in Discord.
  */
 export const isLikelyPlayer = ({ name, maxHp, group }) => maxHp !== undefined && maxHp > 0 && group === undefined && !/\d$/.test(name);
+const isDead = ({ hpStatus }) => hpStatus === "Dead" || hpStatus === "Very Dead";
+/** The names of everyone who died in the combat, also after they were removed from it. A name can be used again for someone who is alive. */
+export const updateDead = (dead, { combatants }) => {
+    const listed = new Set(combatants.map(({ name }) => name));
+    return [...dead.filter(name => !listed.has(name)), ...combatants.filter(isDead).map(({ name }) => name)];
+};
 /** The initiative as the extension gets it. The AC is only included for player characters, which are marked as such. */
-export const toResponse = ({ round, combatants, notesHidden, nearlyFull }) => ({
+export const toResponse = ({ round = 0, combatants, notesHidden, nearlyFull }) => ({
     round,
     combatants: Object.fromEntries(combatants.map((tracked) => {
         const { notes, notesRound, ac, ...combatant } = tracked;
@@ -190,10 +196,8 @@ export const toResponse = ({ round, combatants, notesHidden, nearlyFull }) => ({
     shortened: {
         notesHidden,
         nearlyFull,
-        groups: combatants.filter(({ groupSize }) => groupSize !== undefined).map(({ name, groupSize }) => ({
-            name,
-            size: groupSize,
-            known: combatants.filter(({ isHidden, group }) => isHidden && group === name).length
-        }))
+        groups: combatants.flatMap(({ name, groupSize: size }) => size === undefined
+            ? []
+            : [{ name, size, known: combatants.filter(({ isHidden, group }) => isHidden && group === name).length }])
     }
 });

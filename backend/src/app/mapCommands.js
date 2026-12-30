@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MessageFlags } from "discord.js";
-import { getActiveTurn } from "../database/api.js";
+import { getActiveTurn } from "../database/combats.js";
 import { findCharacter, normalizeName, saveCharacter } from "../database/mapCharacters.js";
 import { getModes } from "../database/mapLinks.js";
 import { describeFailure, describeLinks, describeTurn, findObstacle, toPlain } from "./mapMessages.js";

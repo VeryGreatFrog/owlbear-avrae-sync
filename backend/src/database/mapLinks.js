@@ -33,7 +33,7 @@ export const redeemCode = async (input, channelId) => {
 export const isLinked = async (channelId, token) => token !== "" && Boolean(await collections.mapLinks?.findOne({ channelId, tokenHash: hash(token) }));
 /** Make the address of an Owlbear room again from its parts. The bot posts it in Discord, so it can't lead to anything else. */
 const parseRoomUrl = (value) => {
-    const [, id, name] = (typeof value === "string" && value.length <= 500 && value.match(/^https:\/\/www\.owlbear\.rodeo\/room\/([\w-]+)\/([^/?#]+)$/)) || [];
+    const [, id, name = ""] = (typeof value === "string" && value.length <= 500 && value.match(/^https:\/\/www\.owlbear\.rodeo\/room\/([\w-]+)\/([^/?#]+)$/)) || [];
     if (id === undefined)
         return undefined;
     try {
