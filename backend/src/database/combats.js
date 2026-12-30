@@ -1,7 +1,7 @@
 import { broadcastInit, getIO } from "../app/socket.js";
 import { createQueue } from "../helper.js";
 import { activeOnly, collections, trackedMessageCache } from "./database.js";
-import { isLikelyPlayer, readInitiative, toResponse, updateDead } from "./initiative.js";
+import { readInitiative, toResponse, updateDead } from "./initiative.js";
 // Changes build on the state before them, so they have to run one at a time
 const queueChange = createQueue();
 const enqueue = async (change) => queueChange(async () => {
@@ -23,11 +23,11 @@ const describeTurn = (state) => {
     const names = getCurrentNames(state);
     return names.length > 0 ? JSON.stringify([state.round, ...names]) : "";
 };
-/** Start tracking a pinned initiative message, in place of the one before it in this channel */
+/** Start tracking an initiative message, in place of the one before it in this channel */
 export const insertInit = async (init) => enqueue(async () => {
     const { channelId, messageId, content } = init;
     const known = await collections.activeInits?.find({ channelId }).toArray() ?? [];
-    // A channel has one combat at a time, so an older message, or one which already ended, was only pinned again
+    // A channel has one combat at a time, so an older message, or one which already ended, is not the current one
     if (known.some(other => BigInt(other.messageId) > BigInt(messageId) || (other.messageId === messageId && other.endedAt !== undefined)))
         return;
     // Avrae moves a running combat to a new message when the initiative is rerolled
@@ -38,8 +38,7 @@ export const insertInit = async (init) => enqueue(async () => {
         lastUpdated: Date.now(),
         state,
         combatId: previous ? getCombatId(previous) : messageId,
-        dead: updateDead(previous?.dead ?? [], state),
-        controllers: previous?.controllers
+        dead: updateDead(previous?.dead ?? [], state)
     });
     trackedMessageCache.add(messageId);
     await collections.activeInits?.deleteMany({ _id: { $in: known.map(({ _id }) => _id) } });
@@ -70,22 +69,10 @@ export const endInit = async (channelId, saidInId) => enqueue(async () => {
     const current = await collections.activeInits?.findOne({ channelId, ...activeOnly });
     if (!current || BigInt(current.messageId) > BigInt(saidInId))
         return;
-    await collections.activeInits?.updateMany({ messageId: current.messageId }, { $set: { endedAt: Date.now(), content: "" }, $unset: { state: "", controllers: "" } });
+    await collections.activeInits?.updateMany({ messageId: current.messageId }, { $set: { endedAt: Date.now(), content: "" }, $unset: { state: "" } });
     trackedMessageCache.delete(current.messageId);
     broadcastInit(channelId);
     getIO().emit("updateGuild", current.guildId);
-});
-/** Remember who has which combatant, until the combat ends */
-export const learnControllers = async (channelId, controllers) => enqueue(async () => {
-    const active = { channelId, ...activeOnly };
-    const known = (await collections.activeInits?.findOne(active))?.controllers ?? [];
-    const names = controllers.map(({ name }) => name);
-    await collections.activeInits?.updateOne(active, { $set: { controllers: [...known.filter(({ name }) => !names.includes(name)), ...controllers] } });
-});
-/** Stop tracking a message which was unpinned. That does not mean the combat ended, so the tokens stay as they are. */
-export const untrackInit = async (messageId) => enqueue(async () => {
-    await collections.activeInits?.deleteMany({ messageId, ...activeOnly });
-    trackedMessageCache.delete(messageId);
 });
 /** The round and whose turn it is in the combat of a channel, or nothing when there is no combat */
 export const getActiveTurn = async (channelId) => {
@@ -93,17 +80,11 @@ export const getActiveTurn = async (channelId) => {
     if (!current)
         return undefined;
     const state = getState(current);
-    const { round = 0, combatants } = state;
     return {
-        round,
+        round: state.round ?? 0,
         names: getCurrentNames(state),
         guildId: current.guildId,
-        messageId: current.messageId,
-        // Only who is listed by name in the message, which everyone in the channel can read
-        combatants: combatants
-            .filter(({ groupSize, isHidden }) => groupSize === undefined && !isHidden)
-            .map(combatant => ({ name: combatant.name, isPlayer: isLikelyPlayer(combatant) })),
-        controllers: current.controllers ?? []
+        messageId: current.messageId
     };
 };
 /** What the extension gets to know about a channel */

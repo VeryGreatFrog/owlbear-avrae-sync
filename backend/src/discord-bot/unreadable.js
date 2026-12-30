@@ -1,0 +1,52 @@
+import { getIO } from "../app/socket.js";
+import { collections } from "../database/database.js";
+// The message of every combat is empty at first, also after a reroll, so give Avrae time to fill it in
+const checkDelayMs = 5000;
+// Avrae edits the message at every change, so after this long the combat is most likely over
+const maxAgeMs = 60 * 60 * 1000;
+// The last combat which can not be read, by channel ID
+const unreadable = new Map();
+// The IDs of the messages which are looked at again in a moment
+const waiting = new Set();
+const getEditedAt = ({ editedTimestamp, createdTimestamp }) => editedTimestamp ?? createdTimestamp;
+const isRecent = (editedAt) => Date.now() - editedAt < maxAgeMs;
+/** Whether this is a pinned message without any text, as far as the bot can see */
+export const looksUnreadable = (message) => message.pinned && message.content === "" && isRecent(getEditedAt(message));
+/** The names of the channels in a server with a combat which can not be read, by channel ID */
+export const getUnreadableChannels = (guildId) => Object.fromEntries([...unreadable]
+    .filter(([, combat]) => combat.guildId === guildId && isRecent(combat.editedAt))
+    .map(([channelId, { channelName }]) => [channelId, channelName]));
+/** Forget the combat in a channel which could not be read. With a message, only when it was that one. */
+export const clearUnreadable = (channelId, messageId) => {
+    const known = unreadable.get(channelId);
+    if (!known || (messageId !== undefined && known.messageId !== messageId))
+        return;
+    unreadable.delete(channelId);
+    getIO().emit("updateGuild", known.guildId);
+};
+const check = async (message, channelName) => {
+    const { id, channelId, guildId } = message;
+    const latest = await message.fetch(true);
+    if (guildId === null || !looksUnreadable(latest))
+        return;
+    // A combat which the bot can read, or which ended, says more than an older message
+    const inits = await collections.activeInits?.find({ channelId }).toArray() ?? [];
+    if (inits.some(({ messageId, endedAt }) => BigInt(messageId) > BigInt(id) || (messageId === id && endedAt !== undefined)))
+        return;
+    const isKnown = unreadable.get(channelId)?.messageId === id;
+    unreadable.set(channelId, { guildId, channelName, messageId: id, editedAt: getEditedAt(latest) });
+    if (!isKnown) {
+        console.info("A combat was started without the alias in ", channelName);
+        getIO().emit("updateGuild", guildId);
+    }
+};
+/** Look at a message again in a moment, and report it when it is still empty then */
+export const queueUnreadable = (message, channelName) => {
+    if (waiting.has(message.id))
+        return;
+    waiting.add(message.id);
+    setTimeout(() => {
+        waiting.delete(message.id);
+        check(message, channelName).catch(error => console.error("Could not check whether a combat can be read: ", error));
+    }, checkDelayMs);
+};

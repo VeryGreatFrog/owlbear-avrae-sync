@@ -42,7 +42,6 @@ export const startDatabase = async () => {
         collections.activeInits = database.collection("activeInits", { ignoreUndefined: true });
         collections.mapLinks = database.collection("mapLinks");
         collections.mapPictures = database.collection("mapPictures");
-        collections.mapCharacters = database.collection("mapCharacters");
         await loadMessageCache();
         client.on("topologyDescriptionChanged", ({ newDescription }) => setWorking("database", [...newDescription.servers.values()].some(({ isWritable }) => isWritable)));
         setWorking("database", true);

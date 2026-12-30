@@ -8,7 +8,7 @@ import { getModes, isLinked, redeemCode, removeLink } from "../database/mapLinks
 import { createQueue, isRecord } from "../helper.js";
 import { app } from "./app.js";
 import { requests } from "./mapCommands.js";
-import { buildMessage, describeDistances, describeLinks, describeTurn, noTab, toPlain } from "./mapMessages.js";
+import { buildMessage, describeDistances, describeLinks, describeTurn, noTab } from "./mapMessages.js";
 import { fetchChannel, isTooSoon, lastPictures, postPictures, replaceNotice, replacePicture } from "./mapPosts.js";
 import { getTabs } from "./mapTabs.js";
 import { readUpload } from "./mapUpload.js";
@@ -48,12 +48,11 @@ const queueCheck = (client, channelId) => {
     }, noticeDelayMs);
 };
 /** Answer the command of someone who asked for the map. Returns whether Discord accepted it. */
-const answerRequest = async ({ interaction, channelId, character }, turn, token, pictures, lines) => {
+const answerRequest = async ({ interaction, channelId }, turn, token, pictures, lines) => {
     try {
         const links = await describeLinks(channelId, turn, token);
         const { id } = await interaction.editReply(buildMessage(pictures, [...lines, ...links].join("\n")));
-        if (character === undefined)
-            await replacePicture(interaction.client, channelId, id);
+        await replacePicture(interaction.client, channelId, id);
         return true;
     }
     catch (error) {
@@ -66,14 +65,9 @@ const handleRequested = async ({ channelId, token, turn, pictures, lines }, requ
     const request = typeof requestId === "string" ? requests.get(requestId) : undefined;
     if (request?.channelId !== channelId || request.result)
         return { status: 410, error: "expired" };
-    const text = [...lines];
-    // Nobody else sees a personal map, so it does not replace the one in the channel
-    if (request.character === undefined)
-        lastPictures.set(channelId, Date.now());
-    else
-        text.push(`-# Centered on ${toPlain(request.character)}, and only visible to you. For another one, use \`/map me\` with **character**.`);
+    lastPictures.set(channelId, Date.now());
     // Set this before waiting for anything, as the request can end at any moment
-    request.result = answerRequest(request, turn, token, pictures, text);
+    request.result = answerRequest(request, turn, token, pictures, lines);
     return await request.result ? undefined : { status: 502, error: "discord" };
 };
 /** Post a picture which nobody asked for in Discord, like after a turn */

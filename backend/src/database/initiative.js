@@ -176,7 +176,7 @@ export const readInitiative = (content, previous) => {
  * - Creatures get a numbered name by default, like "GO1".
  * A visible creature which the DM gave a name of its own can not be told apart. Its AC is also public in Discord.
  */
-export const isLikelyPlayer = ({ name, maxHp, group }) => maxHp !== undefined && maxHp > 0 && group === undefined && !/\d$/.test(name);
+const isLikelyPlayer = ({ name, maxHp, group }) => maxHp !== undefined && maxHp > 0 && group === undefined && !/\d$/.test(name);
 const isDead = ({ hpStatus }) => hpStatus === "Dead" || hpStatus === "Very Dead";
 /** The names of everyone who died in the combat, also after they were removed from it. A name can be used again for someone who is alive. */
 export const updateDead = (dead, { combatants }) => {

@@ -1,6 +1,8 @@
 import { PermissionFlagsBits } from "discord.js";
 import { collections } from "../database/database.js";
 import { getReadyClient } from "./readyClient.js";
+import { buildStartAlias } from "./startAlias.js";
+import { getUnreadableChannels } from "./unreadable.js";
 const isBlocked = (guild, channelId) => {
     const channel = guild.channels.cache.get(channelId);
     const { me } = guild.members;
@@ -25,5 +27,12 @@ export const getChannels = async (guildId) => {
             endedChannels[channelId] = channelName;
     }
     const blockedChannels = inits.map(({ channelId }) => channelId).filter(id => isBlocked(guild, id));
-    return { metadata: { guildName: guild.name }, channels, endedChannels, blockedChannels };
+    return {
+        metadata: { guildName: guild.name },
+        channels,
+        endedChannels,
+        blockedChannels,
+        unreadableChannels: getUnreadableChannels(guildId),
+        startAlias: buildStartAlias(guild.client.user.id)
+    };
 };

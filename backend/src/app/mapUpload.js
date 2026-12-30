@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import { isRecord } from "../helper.js";
-/** The longest name of a combatant or token which is used in a message or picked from a list */
-export const maxNameLength = 100;
+// The longest name of a token which is used in a message
+const maxNameLength = 100;
 const isJpeg = (data) => Buffer.isBuffer(data) && data.length > 3 && data[0] === 0xFF && data[1] === 0xD8 && data[2] === 0xFF;
 const isText = (value) => typeof value === "string" && value.length <= maxNameLength;
 const isDistance = (value) => isRecord(value) && isText(value.name) && isText(value.distance);

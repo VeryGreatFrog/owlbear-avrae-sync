@@ -1,5 +1,5 @@
 import { InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
-import { showMap, showPersonalMap, suggestCharacters } from "../../app/mapCommands.js";
+import { showMap } from "../../app/mapCommands.js";
 import { codeMinutes, createCode, removeLinks } from "../../database/mapLinks.js";
 import { describeMissing } from "../permissions.js";
 const getMissing = (permissions, isThread) => describeMissing({
@@ -37,26 +37,12 @@ export default {
         .setDescription("Show the Owlbear map in this channel during combat")
         .setContexts(InteractionContextType.Guild)
         .addSubcommand(command => command.setName("show").setDescription("Show the Owlbear map, whose turn it is and the distances as they are now"))
-        .addSubcommand(command => command
-        .setName("me")
-        .setDescription("Show the Owlbear map around your own character, only to you")
-        .addStringOption(option => option
-        .setName("character")
-        .setDescription("Your character, which I remember for this channel")
-        .setAutocomplete(true)))
         .addSubcommand(command => command.setName("link").setDescription("Get a code to show your Owlbear map in this channel"))
         .addSubcommand(command => command.setName("unlink").setDescription("Stop showing the map in this channel")),
-    async autocomplete(interaction) {
-        await suggestCharacters(interaction);
-    },
     async execute(interaction) {
         // Everyone sees this answer, unlike those of the other commands
         if (interaction.inCachedGuild() && interaction.options.getSubcommand() === "show") {
             await showMap(interaction);
-            return;
-        }
-        if (interaction.inCachedGuild() && interaction.options.getSubcommand() === "me") {
-            await showPersonalMap(interaction);
             return;
         }
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
