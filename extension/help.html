@@ -353,8 +353,8 @@
 				</li>
 				<li>
 					The top of the extension turns green and says <strong>Live</strong>. The tokens are filled in right away and
-					follow every change in Avrae, as long as the GM has the room open.
-					When a combatant leaves the combat, its token is cleared, except for the X on a dead creature.
+					follow every change in Avrae, as long as the GM has the room open. When a combatant leaves the combat, its
+					token is cleared, except for the X on a dead creature.
 				</li>
 				<li>
 					After <code>!init end</code>, the tokens are cleared, except for the X on dead creatures. The channel stays
@@ -379,6 +379,10 @@
 				last one also shows the total. So move in steps to count the way around a corner, as each segment is a straight
 				line. In a group, each token has its own segments. It counts from the moment the GM's open extension sees the
 				turn, and the GM has to keep the room open.
+			</p>
+			<p>
+				The GM can turn this off for everyone with <strong>Track in this room</strong> under <strong>Movement</strong>.
+				That also removes the segments of this turn. The setting is saved in the room.
 			</p>
 			<p>To take back a move, which also puts the token back:</p>
 			<ul>
@@ -507,6 +511,32 @@
 				Name Links. Only the GM sees this. The mark disappears when you rename, add or link a token. Dead combatants,
 				creatures at 0 HP and groups that Avrae shows as one line are not marked. Something without a token of its own,
 				like a lair action, is marked too, and you can ignore that.
+			</p>
+
+			<h3 id="place">Place missing tokens</h3>
+			<p>
+				When someone has no matching token, the GM gets a list under <strong>Missing Tokens</strong>. Press
+				<strong>Place</strong> to put a named token on the map for everyone in it, on free spots near the middle of your
+				view. Uncheck what needs no token, like a lair action.
+			</p>
+			<ul>
+				<li>
+					Creatures are <strong>hidden from players</strong>, so that an ambush stays a secret. Show them in Owlbear
+					when they appear. Player characters are visible right away. Who counts as one is decided in the same way as
+					for the <a href="#how">armor class</a>, so check a creature you added with <code>-h True</code>.
+				</li>
+				<li><strong>Undo</strong> removes the tokens you just placed, until the next turn starts.</li>
+				<li>
+					Tokens are plain and one square large. To use a picture, press <strong>Choose image</strong> and pick one from
+					your own Owlbear library. It counts for every creature with the same letters, so an image for GO1 is also used
+					for GO2 and GO3, and it brings the size it has in your library. Your browser remembers it for this room. Avrae
+					can use the same letters for another creature later, so check the picture before you place it.
+				</li>
+			</ul>
+			<p>
+				Images can't be loaded from 5etools directly, as that site doesn't let other websites read them. Images you add
+				to your Owlbear library do work, also for the <a href="#map">map in Discord</a>. Only use images you are allowed
+				to use.
 			</p>
 
 			<h2 id="buttons">Buttons</h2>

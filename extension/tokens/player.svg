@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+	<!-- A plain token for a combatant without one. Made for this project. -->
+	<circle cx="128" cy="128" r="118" fill="#35588f" stroke="#1b1b1f" stroke-width="10"/>
+	<circle cx="128" cy="128" r="104" fill="none" stroke="#a9c4ee" stroke-width="8"/>
+	<path fill="#e8effa" d="M128 60a34 34 0 1 1 0 68 34 34 0 0 1 0-68ZM66 188c4-32 28-48 62-48s58 16 62 48a90 90 0 0 1-124 0Z"/>
+</svg>
