@@ -37,7 +37,6 @@ export default {
             "### 2. Start a combat",
             toCodeBlock("!start"),
             "> Options like `!start dyn` work too. Don't use `-name`, as that replaces the mention.",
-            "> For a whole encounter, copy the alias under another name, like `encounter`, and add lines below it, like `!init madd goblin -n 3`. It can have up to 20 commands, and only works for a new combat.",
             "",
             "**Already running a combat?** Type these in its channel, one at a time:",
             toCodeBlock("!start"),

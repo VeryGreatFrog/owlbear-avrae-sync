@@ -14,6 +14,11 @@ let saveTimer;
 // Problems which only differ in their numbers, like the ID of a channel, are the same one
 const getKey = (source, message) => createHash("sha256").update(`${source} ${message.replace(/\d+/g, "#")}`).digest("hex").slice(0, 32);
 const merge = (older, newer) => older ? { ...newer, count: older.count + newer.count, firstAt: older.firstAt } : newer;
+const listeners = [];
+/** Run something when problems are saved which were not known yet */
+export const onNewProblems = (listener) => {
+    listeners.push(listener);
+};
 const canSave = () => collections.problems !== undefined && !getOutages().includes("database");
 const save = async () => {
     if (!canSave() || pending.size === 0)
@@ -21,13 +26,16 @@ const save = async () => {
     const problems = [...pending.values()];
     pending.clear();
     try {
-        await collections.problems?.bulkWrite(problems.map(({ key, count, firstAt, ...latest }) => ({
+        const result = await collections.problems?.bulkWrite(problems.map(({ key, count, firstAt, ...latest }) => ({
             updateOne: {
                 filter: { key },
                 update: { $set: latest, $inc: { count }, $setOnInsert: { firstAt } },
                 upsert: true
             }
         })));
+        const added = problems.filter((_problem, index) => result?.upsertedIds[index] !== undefined);
+        if (added.length > 0)
+            listeners.forEach(listener => listener(added));
     }
     catch {
         // Reporting this would add another problem which can't be saved. They are saved with the next one, or after the outage.

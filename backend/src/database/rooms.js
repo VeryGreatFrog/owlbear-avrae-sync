@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 import { collections } from "./database.js";
+// As an object, so that the type check notices when one is missing
+const features = { map: true, movement: true, placeTokens: true, deleteDead: true, copyTargets: true, nameLinks: true, showTurn: true };
+export const isFeature = (value) => typeof value === "string" && Object.hasOwn(features, value);
 const dayMs = 24 * 60 * 60 * 1000;
 export const hashRoom = (roomId) => createHash("sha256").update(roomId).digest("hex");
 export const saveRoom = async (roomHash, guildId, channelId) => {
@@ -9,6 +12,10 @@ export const saveRoom = async (roomHash, guildId, channelId) => {
 /** Remember that these rooms are, or were, open until now */
 export const touchRooms = async (roomHashes) => {
     await collections.rooms?.updateMany({ roomHash: { $in: roomHashes } }, { $set: { lastSeenAt: new Date() } });
+};
+/** Remember that a feature was used in a room */
+export const saveUse = async (roomHash, feature) => {
+    await collections.rooms?.updateOne({ roomHash }, { $set: { [`usedAt.${feature}`]: new Date() } });
 };
 const seenInDays = (days) => ({ lastSeenAt: { $gte: new Date(Date.now() - days * dayMs) } });
 /** How many rooms were open lately */
@@ -22,6 +29,12 @@ export const countRooms = async () => {
         count({ ...seenInDays(30), channelId: { $ne: "" } })
     ]);
     return { lastDay, lastWeek, lastMonth, lastYear, connected };
+};
+/** In how many rooms each feature was used in the last 30 days */
+export const countUses = async () => {
+    const since = new Date(Date.now() - 30 * dayMs);
+    const counts = await Promise.all(Object.keys(features).map(async (feature) => [feature, await collections.rooms?.countDocuments({ [`usedAt.${feature}`]: { $gte: since } }) ?? 0]));
+    return Object.fromEntries(counts);
 };
 /** How many rooms of the last 30 days are connected to each Discord server, by its ID */
 export const countRoomsByGuild = async () => {

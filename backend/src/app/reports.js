@@ -1,6 +1,8 @@
 import { addProblem } from "../database/problems.js";
-import { hashRoom, saveRoom, touchRooms } from "../database/rooms.js";
+import { hashRoom, isFeature, saveRoom, saveUse, touchRooms } from "../database/rooms.js";
 import { createQueue, isRecord } from "../helper.js";
+// Only the last time counts, so there is no need to save it more often
+const useIntervalMs = 60 * 60 * 1000;
 const maxProblemsPerTab = 10;
 // For all tabs together, so that nobody can fill the database
 const maxProblemsPerHour = 200;
@@ -15,6 +17,7 @@ export const trackReports = (socket) => {
     const queue = createQueue();
     let lastReport = "";
     let problems = 0;
+    const usedAt = new Map();
     socket.on("reportRoom", (data) => {
         const { roomId, guildId, channelId } = isRecord(data) ? data : {};
         if (typeof roomId !== "string" || !/^[\w-]{1,64}$/.test(roomId) || !isDiscordId(guildId) || !isDiscordId(channelId))
@@ -30,6 +33,13 @@ export const trackReports = (socket) => {
             lastReport = "";
             console.error("Could not count a room: ", error);
         });
+    });
+    socket.on("reportUse", (feature) => {
+        const roomHash = openRooms.get(socket.id);
+        if (!isFeature(feature) || roomHash === undefined || Date.now() - (usedAt.get(feature) ?? 0) < useIntervalMs)
+            return;
+        usedAt.set(feature, Date.now());
+        queue(async () => saveUse(roomHash, feature)).catch(error => console.error("Could not count the use of a feature: ", error));
     });
     socket.on("reportProblem", (data) => {
         const { message, detail } = isRecord(data) ? data : {};
