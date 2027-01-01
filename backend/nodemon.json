@@ -1,5 +1,5 @@
 {
-	"watch": [".", "../shared"],
+	"watch": ["."],
 	"ext": ".ts,.js",
 	"ignore": [],
 	"exec": "node --import tsx ./index.ts"

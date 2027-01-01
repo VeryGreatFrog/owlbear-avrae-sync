@@ -2,10 +2,11 @@
 import { computed, reactive } from "vue";
 import IconUndo from "~icons/lucide/undo-2";
 import IconRemove from "~icons/lucide/x";
+import { useIsGM } from "../composables/useIsGM";
 import { missingNames } from "../managers/tokens/MissingTokens";
 import tokenImages, { getKind } from "../managers/tokens/TokenImages";
 import placing, { placeMissingTokens, undoableIds, undoPlacing } from "../managers/tokens/TokenPlacing";
-import { useIsGM } from "../useIsGM";
+import { countOf } from "../text";
 
 const isGM = useIsGM();
 
@@ -22,7 +23,6 @@ const chosen = computed(() => kinds.value.filter(({ kind }) => !skipped.has(kind
 const count = computed(() => chosen.value.reduce((total, { members }) => total + members.length, 0));
 
 const toggle = (kind: string) => skipped.has(kind) ? skipped.delete(kind) : skipped.add(kind);
-const countTokens = (amount: number) => `${amount} ${amount === 1 ? "token" : "tokens"}`;
 </script>
 
 <template>
@@ -30,10 +30,10 @@ const countTokens = (amount: number) => `${amount} ${amount === 1 ? "token" : "t
 		<div class="title">
 			<h2>Missing Tokens</h2>
 			<button v-if="undoableIds.length > 0" type="button" class="quiet" :disabled="placing.isBusy" title="Remove the tokens which were just placed" @click="undoPlacing()">
-				<IconUndo /> Undo {{ countTokens(undoableIds.length) }}
+				<IconUndo /> Undo {{ countOf(undoableIds.length, "token") }}
 			</button>
 			<button v-if="count > 0" type="button" :disabled="placing.isBusy" title="Place them near the middle of your view" @click="placeMissingTokens(chosen.map(({ kind }) => kind))">
-				Place {{ countTokens(count) }}
+				Place {{ countOf(count, "token") }}
 			</button>
 		</div>
 		<div v-for="{ kind, members, image } in kinds" :key="kind" class="kind">

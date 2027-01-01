@@ -2,8 +2,8 @@ import type { Server as HttpServer } from "node:http";
 import type { ClientToServerEvents, ServerToClientEvents } from "../contract.js";
 import { Server } from "socket.io";
 import { getChannels } from "../discord-bot/channels.js";
-import { trackMapTab } from "./mapTabs.js";
-import { trackReports } from "./reports.js";
+import { trackReports } from "./admin/reports.js";
+import { trackMapTab } from "./map/tabs.js";
 import { getOutage, onStatusChange } from "./status.js";
 
 type AppServer = Server<ClientToServerEvents, ServerToClientEvents>;

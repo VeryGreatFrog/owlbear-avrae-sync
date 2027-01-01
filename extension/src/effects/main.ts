@@ -1,9 +1,9 @@
-/* The effects of the selected token, which Owlbear shows inside the menu of that token. See managers/markers/EffectMenu.ts. */
 import type { Item, Theme } from "@owlbear-rodeo/sdk";
 import type { ShownEffect } from "../managers/markers/Markers";
 import OBR from "@owlbear-rodeo/sdk";
-import { capitalizeFirstLetter } from "../helper";
+/* The effects of the selected token, which Owlbear shows inside the menu of that token. See managers/markers/EffectMenu.ts. */
 import { getShownEffect } from "../managers/markers/Markers";
+import { capitalizeFirstLetter, removeDuration } from "../text";
 
 const list = document.querySelector("#effects")!;
 
@@ -24,7 +24,7 @@ const buildIcon = ({ icon, letters }: ShownEffect) => {
 /** The name of an effect, with the duration Avrae puts behind it in square brackets below it */
 const buildText = (effect: string) => {
 	const text = document.createElement("div");
-	text.textContent = capitalizeFirstLetter(effect.replace(/\s*\[[^\]]*(?:\]|$)/g, ""));
+	text.textContent = capitalizeFirstLetter(removeDuration(effect));
 	const duration = effect.match(/\[([^\]]+)/)?.[1];
 	if (duration !== undefined) {
 		const time = document.createElement("div");

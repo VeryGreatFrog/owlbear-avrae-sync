@@ -1,11 +1,12 @@
-/*
- * The images the GM chose for new tokens. They come from the GM's own Owlbear library, so this only remembers where Owlbear keeps them.
- * The choices stay in the browser of the GM, as players can read what is saved in the room.
- */
 import type { ImageDownload } from "@owlbear-rodeo/sdk";
 import OBR from "@owlbear-rodeo/sdk";
 import { reactive } from "vue";
 import { getPluginId, isPlainObject, isPlayerGM, isPosition } from "../../helper";
+/*
+ * The images the GM chose for new tokens. They come from the GM's own Owlbear library, so this only remembers where Owlbear keeps them.
+ * The choices stay in the browser of the GM, as players can read what is saved in the room.
+ */
+import { readStored, store } from "../../storage";
 import { normalizeName } from "./NameLinks";
 
 export type TokenImage = Pick<ImageDownload, "name" | "image" | "grid" | "scale">;
@@ -19,15 +20,10 @@ const isTokenImage = (value: unknown): value is TokenImage =>
 	&& isPosition(value.scale);
 
 const readImages = (): Record<string, TokenImage> => {
-	try {
-		const saved: unknown = JSON.parse(localStorage.getItem(getStorageKey()) ?? "null");
-		return isPlainObject(saved)
-			? Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, TokenImage] => isTokenImage(entry[1])))
-			: {};
-	}
-	catch {
-		return {};
-	}
+	const saved = readStored(getStorageKey());
+	return isPlainObject(saved)
+		? Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, TokenImage] => isTokenImage(entry[1])))
+		: {};
 };
 
 /** What a combatant is, going by its name: Avrae numbers creatures of the same kind, like GO1 and GO2 */
@@ -57,12 +53,7 @@ const tokenImages = reactive({
 
 	save(images: Record<string, TokenImage>) {
 		this.images = images;
-		try {
-			localStorage.setItem(getStorageKey(), JSON.stringify(images));
-		}
-		catch {
-			// Some browsers block this inside Owlbear. The choice then works until the room is closed.
-		}
+		store(getStorageKey(), images);
 	},
 
 	/** Let the GM pick an image from their library for everyone of this kind */

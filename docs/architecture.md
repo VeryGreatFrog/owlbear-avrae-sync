@@ -24,10 +24,10 @@ flowchart LR
 ```
 
 1. Avrae has one message per combat and edits it at every change. Discord tells the bot, and `discord-bot/events/messageUpdate.ts` decides whether a combat started, changed or ended. This only works for combats that were started with `!start`, see [Text of messages](#things-that-are-easy-to-break).
-2. `database/initiative.ts` reads the text of the message. Avrae leaves things out when it gets too long, so that is filled in with what earlier versions said.
+2. `avrae/message.ts` reads the text of the message. Avrae leaves things out when it gets too long, so `avrae/initiative.ts` fills that in with what earlier versions said.
 3. `database/combats.ts` saves the result and sends `initUpdate` with the ID of the channel to every open extension.
 4. An extension that is connected to that channel asks for the combat with `/api/getInit`.
-5. `managers/combat/TokenManager.ts` compares it with what was drawn last, and only changes the tokens that differ. Only one extension draws after an update, as the markers would otherwise be added more than once. That is the one of a GM, or of a player while there is no GM (`managers/combat/Drawer.ts`). The others see them because Owlbear shares the scene.
+5. `managers/combat/TokenManager.ts` compares it with what was drawn last (in `managers/combat/TokenDrawing.ts`), and only changes the tokens that differ. Only one extension draws after an update, as the markers would otherwise be added more than once. That is the one of a GM, or of a player while there is no GM (`managers/combat/Drawer.ts`). The others see them because Owlbear shares the scene.
 
 Nothing is sent back to Avrae.
 
@@ -38,14 +38,16 @@ Nothing is sent back to Avrae.
 | Place | What it does |
 | --- | --- |
 | `contract.ts` | The types of everything the backend and the extension send each other |
-| `app/` | The web server: routes, the socket and everything for the map in Discord (`map*.ts`) |
-| `app/admin.ts` | The data of the admin page. How to sign in is only in `app/adminSession.ts`. |
-| `app/reports.ts` | What open extensions tell about their room, what is used in it and what failed |
-| `app/alerts.ts` | Sends the owner of the bot a direct message about new problems and long outages |
+| `avrae/` | Everything that depends on Avrae: reading its messages, and the `!start` alias |
+| `app/` | The web server: routes and the socket |
 | `app/status.ts` | Whether the database and Discord can be reached |
-| `database/growth.ts` | The numbers of each day, and which servers added or removed the bot |
-| `database/problems.ts` | Remembers every error and warning that is logged |
+| `app/map/` | Everything for the map in Discord |
+| `app/admin/overview.ts` | The data of the admin page. How to sign in is only in `app/admin/session.ts`. |
+| `app/admin/reports.ts` | What open extensions tell about their room, what is used in it and what failed |
+| `app/admin/alerts.ts` | Sends the owner of the bot a direct message about new problems and long outages |
 | `database/` | Reading and saving combats, and the links for the map |
+| `database/admin/growth.ts` | The numbers of each day, and which servers added or removed the bot |
+| `database/admin/problems.ts` | Remembers every error and warning that is logged |
 | `discord-bot/` | The bot: logging in, catching up and registering commands |
 | `discord-bot/events/`, `discord-bot/commands/` | One file per Discord event or slash command, which `client.ts` loads by itself |
 
@@ -55,11 +57,15 @@ Nothing is sent back to Avrae.
 | --- | --- |
 | `main.ts` | Starts every part, so that the others still work when one fails |
 | `socket.ts` | The connection to the backend |
+| `storage.ts` | What the extension remembers in the browser |
 | `components/` | The parts of the extension window |
+| `composables/` | What those parts use to stay up to date, like the connected server or whether someone is a GM |
 | `admin/` | The admin page, which is a page of its own (`admin.html`) and does not run in Owlbear |
-| `managers/Reports.ts` | Tells the backend which room this is, what is used in it and what failed. Other files say so with `noteUse` in `managers/Uses.ts`. |
-| `managers/ChannelConnection.ts` | The Discord server and channel that the room is connected to |
-| `managers/combat/TokenManager.ts` | Keeps the tokens up to date |
+| `managers/room/RoomSettings.ts` | The Discord server and channel that the room is connected to, and the other choices of the GM for the whole room |
+| `managers/room/Reports.ts` | Tells the backend which room this is, what is used in it and what failed. Other files say so with `noteUse` in `managers/room/Uses.ts`. |
+| `managers/combat/TokenManager.ts` | Decides when to load the combat and when to update the tokens |
+| `managers/combat/TokenDrawing.ts` | Updates the tokens in the open scene |
+| `managers/combat/TokenChanges.ts` | Notices tokens that were added, renamed or resized, or lost their markers |
 | `managers/combat/MonsterHealth.ts` | Decides whose health players see. The tokens, the list of players and so the map in Discord all follow it. |
 | `managers/combat/Drawer.ts` | Decides whose extension draws on the tokens and saves the moves |
 | `managers/markers/TokenMarkers.ts` | Decides which markers on a token have to change |
@@ -68,7 +74,7 @@ Nothing is sent back to Avrae.
 | `managers/markers/EffectIcons.ts` | Which icon an effect gets |
 | `managers/markers/EffectMenu.ts`, `effects/` | The list of effects in the menu of a token, which is a page of its own (`token-effects.html`) |
 | `managers/tokens/NameLinks.ts` | Matching combatants to tokens |
-| `managers/movement/` | The moves of the current turn |
+| `managers/movement/` | The moves of the current turn: `Moves.ts` reads and saves them, `Movement.ts` shows them and `MoveUndo.ts` takes them back |
 | `managers/tokens/TokenPlacing.ts`, `TokenImages.ts`, `FreeSpots.ts` | Placing tokens for combatants without one |
 | `managers/tokens/DeadTokens.ts` | Deleting the tokens of dead creatures |
 | `managers/map/` | Drawing the map and sending it to Discord |
@@ -165,7 +171,7 @@ One case is not covered: when a combat ended and a new one started in the meanti
 - An outage of the database or Discord counts after 10 seconds. The backend then sends `status` to every extension, which shows it at the top of its window.
 - The backend keeps trying to connect to both. It only gives up when a setting is wrong or Discord closes the connection for good. The log then says what to check, and it needs a restart.
 - When the extension can't load a combat, the tokens keep their last state. It tries again after 5 seconds, and then waits longer each time, up to a minute.
-- A part of the extension that did not start is listed in the window (`managers/Failures.ts`). A click that fails gives a notification in Owlbear.
+- A part of the extension that did not start is listed in the window (`managers/room/Failures.ts`). A click that fails gives a notification in Owlbear.
 
 ## The map in Discord
 
@@ -175,7 +181,7 @@ Owlbear can't make a picture of the map, so the GM's extension draws the scene a
 2. The extension posts a picture at every turn and after visible tokens moved, or only when someone uses `/map show`. The GM chooses which.
 3. The bot replaces its last picture in the channel with the new one.
 
-For `/map show`, the backend asks the open tabs one by one until one of them sends a picture (`app/mapCommands.ts`). It says so in Discord when no tab is open.
+For `/map show`, the backend asks the open tabs one by one until one of them sends a picture (`app/map/commands.ts`). It says so in Discord when no tab is open.
 
 The picture must never show more than players see in Owlbear. When that is not certain, like in a scene with dynamic fog, there is no picture at all (`managers/map/MapFog.ts`).
 
@@ -183,9 +189,9 @@ The picture must never show more than players see in Owlbear. When that is not c
 
 - **Plugin ID.** `getPluginId` in `extension/src/helper.ts` still has the old name of the project. Existing rooms use it for everything they saved, so a new name would lose all of that.
 - **Addresses.** People install `manifest.json` and open `help.html` by their address. Scenes save the addresses of the images on tokens, so moving those files, or the whole site, breaks what is already drawn.
-- **Avrae's texts.** The backend recognizes a combat and its end by the exact text of Avrae's messages. When Avrae changes those, look at `isInitiative` and `isEnded` in `database/initiative.ts`, and `endedText` in `discord-bot/catchUp.ts`.
-- **Text of messages.** Without the Message Content intent, Discord leaves out the text of every message that does not mention the bot. So a combat has to be started with the `!start` alias (`discord-bot/startAlias.ts`), which puts a mention in its name, outside of the code block. `/setup` and the extension both show it. A combat without that mention looks like an empty message. When Avrae pinned that, `discord-bot/unreadable.ts` notices it and the extension says so.
-- **Player characters.** Avrae does not say who is one. `isLikelyPlayer` in `database/initiative.ts` guesses it, and only they get their armor class sent to the extension.
+- **Avrae's texts.** The backend recognizes a combat and its end by the exact text of Avrae's messages. When Avrae changes those, look at `isInitiative`, `isEnded` and `endedText` in `avrae/message.ts`.
+- **Text of messages.** Without the Message Content intent, Discord leaves out the text of every message that does not mention the bot. So a combat has to be started with the `!start` alias (`avrae/startAlias.ts`), which puts a mention in its name, outside of the code block. `/setup` and the extension both show it. A combat without that mention looks like an empty message. When Avrae pinned that, `discord-bot/unreadable.ts` notices it and the extension says so.
+- **Player characters.** Avrae does not say who is one. `isLikelyPlayer` in `avrae/initiative.ts` guesses it, and only they get their armor class sent to the extension.
 - **`contract.ts`.** The extension only imports its types, so it can't have code that runs.
 
 ## Common changes

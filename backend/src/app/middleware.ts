@@ -67,10 +67,3 @@ export const handleError = (error: Error & { status?: number }, req: Request, re
 	console.error(`API: Could not answer ${req.method} ${req.path}: `, error);
 	res.status(500).json({ error: "unknown" });
 };
-
-process.on("unhandledRejection", (err, origin) => {
-	console.error("critical", "Unhandled rejection: ", err, origin);
-});
-process.on("uncaughtException", (err, origin) => {
-	console.error("critical", "Uncaught exception: ", err, origin);
-});

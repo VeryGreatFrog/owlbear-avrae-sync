@@ -2,8 +2,8 @@ import type { Socket } from "socket.io-client";
 import type { ClientToServerEvents, Dependency, ServerToClientEvents } from "./types";
 import { io } from "socket.io-client";
 import { reactive, watch } from "vue";
-import room from "./managers/ChannelConnection";
 import tokenManager from "./managers/combat/TokenManager";
+import room from "./managers/room/RoomSettings";
 
 export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(import.meta.env.DEV ? "http://localhost:3000" : "", { transports: ["websocket", "polling"] });
 

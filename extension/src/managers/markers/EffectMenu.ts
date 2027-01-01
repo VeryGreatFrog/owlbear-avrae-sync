@@ -1,7 +1,8 @@
-/* Shows what the effect icons on a token mean in the menu of that token, as Owlbear does not tell extensions what the mouse is over */
 import type { Item } from "@owlbear-rodeo/sdk";
 import OBR from "@owlbear-rodeo/sdk";
 import { createQueue, getPluginId } from "../../helper";
+/* Shows what the effect icons on a token mean in the menu of that token, as Owlbear does not tell extensions what the mouse is over */
+import { watchSceneItems } from "../tokens/SceneItems";
 import { getShownEffect } from "./Markers";
 
 // The height of a part of the menu is fixed, so there is one for each number of effects. With more than this, it scrolls.
@@ -56,9 +57,4 @@ const queueUpdate = (items: Item[]) => {
 };
 
 /** Add the effects to the menu of tokens which have any, for everyone in the room */
-export const initEffectMenu = async () => {
-	const loadScene = async (isReady: boolean) => queueUpdate(isReady ? await OBR.scene.items.getItems() : []);
-	OBR.scene.items.onChange(queueUpdate);
-	OBR.scene.onReadyChange(isReady => void loadScene(isReady));
-	await loadScene(await OBR.scene.isReady());
-};
+export const initEffectMenu = async () => watchSceneItems(queueUpdate);

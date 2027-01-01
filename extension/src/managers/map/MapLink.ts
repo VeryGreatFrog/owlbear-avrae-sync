@@ -1,6 +1,7 @@
-/* The link between this browser and a channel, which lets it post pictures of the map there */
 import type { MapDistances } from "./MapImage";
 import { getPluginId, isPlainObject } from "../../helper";
+/* The link between this browser and a channel, which lets it post pictures of the map there */
+import { readStored, store } from "../../storage";
 
 /** What this browser remembers about sharing the map in a channel */
 export interface SavedLink {
@@ -22,39 +23,28 @@ export const emptyLink: SavedLink = { token: "", isOn: false, isAutomatic: true,
 
 const getStorageKey = (channelId: string) => getPluginId(`map/${channelId}`);
 
+const readText = (value: unknown) => typeof value === "string" ? value : "";
+
+const readBoolean = (value: unknown, fallback: boolean) => typeof value === "boolean" ? value : fallback;
+
 export const readLink = (channelId: string): SavedLink => {
-	try {
-		const saved: unknown = JSON.parse(localStorage.getItem(getStorageKey(channelId)) ?? "null");
-		if (!isPlainObject(saved))
-			return emptyLink;
-		const readText = (value: unknown) => typeof value === "string" ? value : "";
-		const readBoolean = (value: unknown, fallback: boolean) => typeof value === "boolean" ? value : fallback;
-		return {
-			token: readText(saved.token),
-			isOn: readBoolean(saved.isOn, emptyLink.isOn),
-			isAutomatic: readBoolean(saved.isAutomatic, emptyLink.isAutomatic),
-			hasCloseUp: readBoolean(saved.hasCloseUp, emptyLink.hasCloseUp),
-			lastTurn: readText(saved.lastTurn),
-			lastPositions: readText(saved.lastPositions)
-		};
-	}
-	catch {
+	const saved = readStored(getStorageKey(channelId));
+	if (!isPlainObject(saved))
 		return emptyLink;
-	}
+	return {
+		token: readText(saved.token),
+		isOn: readBoolean(saved.isOn, emptyLink.isOn),
+		isAutomatic: readBoolean(saved.isAutomatic, emptyLink.isAutomatic),
+		hasCloseUp: readBoolean(saved.hasCloseUp, emptyLink.hasCloseUp),
+		lastTurn: readText(saved.lastTurn),
+		lastPositions: readText(saved.lastPositions)
+	};
 };
 
 /** Remember the link, or forget it when it has no token */
 export const saveLink = (channelId: string, { token, isOn, isAutomatic, hasCloseUp, lastTurn, lastPositions }: SavedLink) => {
-	try {
-		const key = getStorageKey(channelId);
-		if (token === "")
-			localStorage.removeItem(key);
-		else
-			localStorage.setItem(key, JSON.stringify({ token, isOn, isAutomatic, hasCloseUp, lastTurn, lastPositions } satisfies SavedLink));
-	}
-	catch {
-		// Some browsers block this inside Owlbear. The link then works until the room is closed.
-	}
+	const link: SavedLink = { token, isOn, isAutomatic, hasCloseUp, lastTurn, lastPositions };
+	store(getStorageKey(channelId), token === "" ? undefined : link);
 };
 
 /** The address without anything extra, or an empty text when it is not that of a room */

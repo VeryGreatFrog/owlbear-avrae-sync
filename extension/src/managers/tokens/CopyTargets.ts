@@ -1,13 +1,14 @@
 import type { Image, Item } from "@owlbear-rodeo/sdk";
 import OBR, { isImage, isLine } from "@owlbear-rodeo/sdk";
-
 import { copyText, getPluginId, isPlayerGM } from "../../helper";
+
+import { countOf } from "../../text";
 import tokenManager from "../combat/TokenManager";
 import { isDrawing, isInside, matchesBounds } from "../map/MapOutlines";
 import { MapUnavailableError } from "../map/MapScene";
 import { createSightCheck } from "../map/PlayerSight";
 import { getCellMiddles } from "../movement/Distances";
-import { noteUse } from "../Uses";
+import { noteUse } from "../room/Uses";
 import nameLinks from "./NameLinks";
 import { getDisplayName, isCharacterToken } from "./Tokens";
 
@@ -61,7 +62,7 @@ const copyTargets = async (tokens: Image[], elementId: string, remark = "") => {
 		noteUse("copyTargets");
 		const text = [...targets].map(toArgument).join(" ");
 		if (await copyText(text))
-			await OBR.notification.show(`Copied ${targets.size} ${targets.size === 1 ? "target" : "targets"}. ${note}`.trim(), note === "" ? "SUCCESS" : "WARNING");
+			await OBR.notification.show(`Copied ${countOf(targets.size, "target")}. ${note}`.trim(), note === "" ? "SUCCESS" : "WARNING");
 		else
 			await openCopyWindow(text, note, elementId);
 	}

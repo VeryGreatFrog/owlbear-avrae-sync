@@ -1,9 +1,10 @@
-/* Draws the items of a scene on a canvas, as similar to Owlbear as possible */
-import type { Image, Item, Label, LabelStyle, TextContent, Vector2 } from "@owlbear-rodeo/sdk";
+import type { Item } from "@owlbear-rodeo/sdk";
 import type { Box, Drawing } from "./MapOutlines";
 import type { MapScene } from "./MapScene";
 import { isImage, isLabel, isLine, isText } from "@owlbear-rodeo/sdk";
-import { getOutline, isDrawing, toMap } from "./MapOutlines";
+import { getOutline, isDrawing } from "./MapOutlines";
+/* Draws the items of a scene on a canvas, as similar to Owlbear as possible */
+import { drawLabel, drawText } from "./MapText";
 
 export const createCanvas = (width: number, height: number) => {
 	const canvas = document.createElement("canvas");
@@ -13,15 +14,6 @@ export const createCanvas = (width: number, height: number) => {
 	if (!context)
 		throw new Error("This browser can't draw the map");
 	return { canvas, context };
-};
-
-export const getImageCorners = (item: Image, dpi: number): [topLeft: Vector2, topRight: Vector2, bottomRight: Vector2, bottomLeft: Vector2] => {
-	const scale = dpi / item.grid.dpi;
-	const { offset } = item.grid;
-	const [left, top] = [-offset.x * scale, -offset.y * scale];
-	const [right, bottom] = [left + item.image.width * scale, top + item.image.height * scale];
-	const place = toMap(item);
-	return [place({ x: left, y: top }), place({ x: right, y: top }), place({ x: right, y: bottom }), place({ x: left, y: bottom })];
 };
 
 export const traceDrawing = (context: CanvasRenderingContext2D, item: Drawing) => {
@@ -40,94 +32,6 @@ export const placeItem = (context: CanvasRenderingContext2D, { position, rotatio
 	context.translate(position.x, position.y);
 	context.rotate(rotation * Math.PI / 180);
 	context.scale(scale.x, scale.y);
-};
-
-const drawText = (context: CanvasRenderingContext2D, { type, plainText, richText, style, width, height }: TextContent, onMeasure?: (width: number, height: number) => void) => {
-	type Node = TextContent["richText"][number];
-	const flatten = (node: Node): string => "text" in node ? node.text : node.children.map(flatten).join(node.children.some(child => "children" in child) ? "\n" : "");
-	const text = type === "RICH" ? richText.map(flatten).join("\n") : plainText;
-	if (text.trim() === "")
-		return;
-
-	context.font = `${style.fontWeight} ${style.fontSize}px "${style.fontFamily}", Roboto, Arial, sans-serif`;
-	const maxWidth = width === "AUTO" ? Infinity : width - style.padding * 2;
-	const lines = text.split("\n").flatMap((paragraph) => {
-		const wrapped = [""];
-		for (const word of paragraph.split(" ")) {
-			const line = wrapped[wrapped.length - 1];
-			const extended = line === "" ? word : `${line} ${word}`;
-			if (line !== "" && context.measureText(extended).width > maxWidth)
-				wrapped.push(word);
-			else
-				wrapped[wrapped.length - 1] = extended;
-		}
-		return wrapped;
-	});
-	const lineHeight = style.fontSize * (style.lineHeight || 1.2);
-	const boxWidth = width === "AUTO" ? Math.max(...lines.map(line => context.measureText(line).width)) + style.padding * 2 : width;
-	const boxHeight = height === "AUTO" ? lines.length * lineHeight + style.padding * 2 : height;
-	onMeasure?.(boxWidth, boxHeight);
-
-	const x = { LEFT: style.padding, CENTER: boxWidth / 2, RIGHT: boxWidth - style.padding }[style.textAlign];
-	const free = boxHeight - style.padding * 2 - lines.length * lineHeight;
-	const top = style.padding + { TOP: 0, MIDDLE: free / 2, BOTTOM: free }[style.textAlignVertical];
-	context.textAlign = style.textAlign.toLowerCase() as CanvasTextAlign;
-	context.textBaseline = "middle";
-	context.lineJoin = "round";
-	lines.forEach((line, index) => {
-		const y = top + (index + 0.5) * lineHeight;
-		if (style.strokeWidth > 0) {
-			context.globalAlpha = style.strokeOpacity;
-			context.strokeStyle = style.strokeColor;
-			context.lineWidth = style.strokeWidth * 2;
-			context.strokeText(line, x, y);
-		}
-		context.globalAlpha = style.fillOpacity;
-		context.fillStyle = style.fillColor;
-		context.fillText(line, x, y);
-	});
-};
-
-const drawLabel = (context: CanvasRenderingContext2D, item: Label) => {
-	const { style } = item;
-	drawText(context, item.text, (width, height) => {
-		const pointer = style.pointerHeight ?? 0;
-		const positions: Record<NonNullable<LabelStyle["pointerDirection"]>, [x: number, y: number]> = {
-			UP: [-width / 2, pointer],
-			DOWN: [-width / 2, -height - pointer],
-			LEFT: [pointer, -height / 2],
-			RIGHT: [-width - pointer, -height / 2]
-		};
-		const [x, y] = positions[style.pointerDirection ?? "DOWN"];
-		context.translate(x, y);
-		context.globalAlpha = style.backgroundOpacity;
-		context.fillStyle = style.backgroundColor;
-		context.beginPath();
-		context.roundRect(0, 0, width, height, style.cornerRadius);
-		context.fill();
-	});
-};
-
-/** The name of a token and its distance, below it. Owlbear changes its size with the zoom, so this is not an exact copy. */
-export const drawTokenName = (context: CanvasRenderingContext2D, item: Image, dpi: number, distance?: string) => {
-	const name = [item.text.plainText.trim(), distance ?? ""].filter(part => part !== "").join(" · ");
-	if (name === "")
-		return;
-	const [topLeft, , bottomRight, bottomLeft] = getImageCorners(item, dpi);
-	// A rotated token still looks as high as before, as most are round
-	const tokenHeight = Math.hypot(bottomLeft.x - topLeft.x, bottomLeft.y - topLeft.y);
-	const fontSize = dpi * 0.17;
-	context.font = `500 ${fontSize}px Roboto, Arial, sans-serif`;
-	const width = context.measureText(name).width + fontSize * 0.7;
-	context.translate((topLeft.x + bottomRight.x) / 2, (topLeft.y + bottomRight.y + tokenHeight) / 2 + fontSize * 0.1);
-	context.fillStyle = "rgb(20 20 26 / .75)";
-	context.beginPath();
-	context.roundRect(-width / 2, 0, width, fontSize * 1.3, fontSize * 0.3);
-	context.fill();
-	context.fillStyle = "white";
-	context.textAlign = "center";
-	context.textBaseline = "middle";
-	context.fillText(name, 0, fontSize * 0.68);
 };
 
 export const drawGrid = (context: CanvasRenderingContext2D, { minX, minY, maxX, maxY }: Box, { dpi, type, color, opacity, lineType }: MapScene["grid"], scale: number) => {

@@ -1,17 +1,18 @@
-/*
- * Draws the scene as the players see it. Owlbear can not make a picture of the map, so this draws its items again.
- * The picture must never show more than Owlbear shows to players. When that is not certain, no picture is made at all.
- */
 import type { Image, Item, Layer } from "@owlbear-rodeo/sdk";
 import type { MapScene } from "./MapScene";
 import { isImage } from "@owlbear-rodeo/sdk";
 import { isMarker } from "../markers/Markers";
-import { createCanvas, drawGrid, drawItem, drawTokenName, getImageCorners } from "./MapCanvas";
+import { createCanvas, drawGrid, drawItem } from "./MapCanvas";
 import { checkFog, createFogCheck, drawFog, readFog } from "./MapFog";
 import { getCloseUp, getFrame, intersect, isEmpty } from "./MapFrames";
 import { loadImages } from "./MapLoading";
-import { getBox, getCorners, getMapPoints } from "./MapOutlines";
+import { getBox, getCorners, getImageCorners, getMapPoints } from "./MapOutlines";
 import { MapUnavailableError } from "./MapScene";
+/*
+ * Draws the scene as the players see it. Owlbear can not make a picture of the map, so this draws its items again.
+ * The picture must never show more than Owlbear shows to players. When that is not certain, no picture is made at all.
+ */
+import { drawTokenName } from "./MapText";
 
 // The layers below the fog, from bottom to top. Everything above the fog is left out.
 const layers: Layer[] = ["MAP", "GRID", "DRAWING", "PROP", "MOUNT", "CHARACTER", "ATTACHMENT", "NOTE", "TEXT"];

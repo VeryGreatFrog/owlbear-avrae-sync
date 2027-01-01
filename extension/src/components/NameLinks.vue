@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import room from "../managers/ChannelConnection";
+import { useIsGM } from "../composables/useIsGM";
 import tokenManager from "../managers/combat/TokenManager";
+import room from "../managers/room/RoomSettings";
 import { matchedNames, missingNames } from "../managers/tokens/MissingTokens";
 import nameLinks, { normalizeName } from "../managers/tokens/NameLinks";
-import { useIsGM } from "../useIsGM";
 
 const isGM = useIsGM();
 

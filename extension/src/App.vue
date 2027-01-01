@@ -14,11 +14,11 @@ import MovementList from "./components/MovementList.vue";
 import NameLinks from "./components/NameLinks.vue";
 import ShortenedNotice from "./components/ShortenedNotice.vue";
 import StartNotice from "./components/StartNotice.vue";
-import room from "./managers/ChannelConnection";
+import { useIsGM } from "./composables/useIsGM";
 import { showCurrentTurn } from "./managers/combat/CurrentTurn";
 import tokenManager from "./managers/combat/TokenManager";
 import { clearMovement } from "./managers/movement/Movement";
-import { useIsGM } from "./useIsGM";
+import room from "./managers/room/RoomSettings";
 
 const isGM = useIsGM();
 

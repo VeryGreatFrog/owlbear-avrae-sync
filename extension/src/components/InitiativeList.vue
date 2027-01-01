@@ -2,12 +2,12 @@
 import type { CombatantData } from "../types";
 import { computed } from "vue";
 import IconMissing from "~icons/lucide/map-pin-off";
+import { useIsGM } from "../composables/useIsGM";
 import { showCombatant } from "../managers/combat/CurrentTurn";
 import { getHealthDisplay } from "../managers/combat/MonsterHealth";
 import tokenManager from "../managers/combat/TokenManager";
 import { isDead } from "../managers/markers/HealthMarkers";
 import { missingNames } from "../managers/tokens/MissingTokens";
-import { useIsGM } from "../useIsGM";
 
 const isGM = useIsGM();
 

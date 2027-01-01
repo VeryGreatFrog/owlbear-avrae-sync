@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import IconUndo from "~icons/lucide/undo-2";
-import room from "../managers/ChannelConnection";
-import movement, { undoAllMoves, undoFrom, undoLastMoves } from "../managers/movement/Movement";
-import { useIsGM } from "../useIsGM";
+import { useIsGM } from "../composables/useIsGM";
+import movement from "../managers/movement/Movement";
+import { undoAllMoves, undoFrom, undoLastMoves } from "../managers/movement/MoveUndo";
+import room from "../managers/room/RoomSettings";
 
 const isGM = useIsGM();
 

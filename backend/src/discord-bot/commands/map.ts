@@ -1,9 +1,9 @@
 import type { ChatInputCommandInteraction, PermissionsBitField } from "discord.js";
 import type { Command } from "../modules.js";
 import { InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
-import { showMap } from "@/src/app/mapCommands.js";
-import { codeMinutes, createCode, removeLinks } from "@/src/database/mapLinks.js";
-import { describeMissing } from "../permissions.js";
+import { showMap } from "../../app/map/commands.js";
+import { codeMinutes, createCode, removeLinks } from "../../database/mapLinks.js";
+import { describeMissing, toCodeBlock } from "../formatting.js";
 
 const getMissing = (permissions: Readonly<PermissionsBitField>, isThread: boolean) =>
 	describeMissing({
@@ -26,7 +26,7 @@ const link = (interaction: ChatInputCommandInteraction<"cached">) => {
 
 	return [
 		"Enter this code under **Map in Discord** in Initiative Leap, with this channel selected there:",
-		`\`\`\`\n${createCode(interaction.channelId, interaction.user.id)}\n\`\`\``,
+		toCodeBlock(createCode(interaction.channelId, interaction.user.id)),
 		`It works once, for ${codeMinutes} minutes. Don't share it, as it lets someone post pictures here through me.`
 	].join("\n");
 };

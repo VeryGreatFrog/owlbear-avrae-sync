@@ -1,15 +1,16 @@
+import type { Item, Layer } from "@owlbear-rodeo/sdk";
+import OBR from "@owlbear-rodeo/sdk";
+import { computed, shallowReactive, shallowRef, watch } from "vue";
+import tokenManager from "../combat/TokenManager";
+import { getDeadCombatant, isMarker } from "../markers/Markers";
+import { noteUse } from "../room/Uses";
+import nameLinks from "./NameLinks";
 /*
  * Deletes the tokens of dead creatures, and can put them back. Only a GM can do this.
  * It goes by the skulls, as those stay on the tokens after the combat.
  */
-import type { Item, Layer } from "@owlbear-rodeo/sdk";
-import OBR from "@owlbear-rodeo/sdk";
-import { computed, shallowReactive, shallowRef, watch } from "vue";
-import { isPlayerGM } from "../../helper";
-import tokenManager from "../combat/TokenManager";
-import { getDeadCombatant, isMarker } from "../markers/Markers";
-import { noteUse } from "../Uses";
-import nameLinks from "./NameLinks";
+import { watchSceneItems } from "./SceneItems";
+import { runTokenAction } from "./TokenAction";
 import { isCharacterToken } from "./Tokens";
 
 interface DeadToken {
@@ -100,43 +101,16 @@ const restoreTokens = async () => {
 	deleting.last = [];
 };
 
-/** Run one of these at a time, and not while the tokens are being drawn */
-const run = (action: () => Promise<void>, errorMessage: string) => {
-	if (deleting.isBusy)
-		return;
-	deleting.isBusy = true;
-	tokenManager.queueUpdate(async () => {
-		try {
-			if (await isPlayerGM() && await OBR.scene.isReady())
-				await action();
-		}
-		catch (error) {
-			console.error(errorMessage, error);
-			await OBR.notification.show(errorMessage, "ERROR");
-		}
-		finally {
-			deleting.isBusy = false;
-		}
-	});
-};
-
 /** Delete these tokens, as far as they still belong to dead creatures */
-export const deleteDeadTokens = (tokenIds: string[]) => run(async () => deleteTokens(tokenIds), "Could not delete the tokens.");
+export const deleteDeadTokens = (tokenIds: string[]) => runTokenAction(deleting, async () => deleteTokens(tokenIds), "Could not delete the tokens.");
 
 /** Put the tokens back which were deleted last */
-export const undoDeleting = () => run(restoreTokens, "Could not put the tokens back.");
+export const undoDeleting = () => runTokenAction(deleting, restoreTokens, "Could not put the tokens back.");
 
 export const initDeadTokens = async () => {
-	OBR.scene.items.onChange(items => sceneItems.value = items);
-	const loadScene = async (isReady: boolean) => {
-		sceneItems.value = isReady ? await OBR.scene.items.getItems() : [];
-	};
-	OBR.scene.onReadyChange((isReady) => {
-		// The tokens belong in the scene they came from
-		deleting.last = [];
-		void loadScene(isReady);
-	});
-	await loadScene(await OBR.scene.isReady());
+	// The tokens belong in the scene they came from
+	OBR.scene.onReadyChange(() => deleting.last = []);
+	await watchSceneItems(items => sceneItems.value = items);
 
 	// The dead of an earlier fight should not come back with one click
 	watch(() => tokenManager.combatId, (combatId) => {

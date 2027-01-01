@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { HealthDisplay } from "../managers/ChannelConnection";
-import room from "../managers/ChannelConnection";
+import type { HealthDisplay } from "../managers/room/RoomSettings";
+import room from "../managers/room/RoomSettings";
 
 const options: { value: HealthDisplay; label: string }[] = [
 	{ value: "words", label: "Health bar with words" },

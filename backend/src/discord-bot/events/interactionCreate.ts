@@ -1,6 +1,6 @@
 import type { BotEvent } from "../modules.js";
 import { Events, MessageFlags } from "discord.js";
-import { getOutage } from "@/src/app/status.js";
+import { getOutage } from "../../app/status.js";
 
 export default {
 	name: Events.InteractionCreate,

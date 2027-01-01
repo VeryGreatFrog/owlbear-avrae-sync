@@ -3,80 +3,71 @@
  * Normally Discord reports every change, but it does not repeat the ones which nobody received.
  */
 import type { GuildTextBasedChannel, Message } from "discord.js";
-import { getIO } from "@/src/app/socket.js";
-import { endInit, insertInit, updateInit } from "@/src/database/combats.js";
-import { activeOnly, collections } from "@/src/database/database.js";
-import { isEnded, isInitiative } from "@/src/database/initiative.js";
-import { avraeId } from "./avrae.js";
+import { avraeId, endedText, isEnded, isInitiative } from "../avrae/message.js";
+import { endInit, updateInit } from "../database/combats.js";
+import { activeOnly, collections } from "../database/database.js";
+import { dayMs, isNewer } from "../helper.js";
 import { getReadyClient, ready } from "./readyClient.js";
-import { clearUnreadable, looksUnreadable, queueUnreadable } from "./unreadable.js";
+import { getNames, startTracking } from "./tracking.js";
+import { looksUnreadable, queueUnreadable } from "./unreadable.js";
 
 // Without a change for this long, a message is most likely from a combat which nobody ended
-const abandonedAfterMs = 7 * 24 * 60 * 60 * 1000;
+const abandonedAfterMs = 7 * dayMs;
 
-/** Avrae always says this in the channel at "!init end", also when it could not mark the initiative message */
-export const endedText = "Combat ended.";
-
-/** The names of a channel and its category, as the extension shows them */
-export const getNames = (channel: GuildTextBasedChannel) => channel.isThread()
-	? { channelName: `#${channel.parent?.name} 🡆 #${channel.name}`, categoryName: channel.parent?.parent?.name ?? "" }
-	: { channelName: `#${channel.name}`, categoryName: channel.parent?.name ?? "" };
-
-/** Follow the combat in this message, in place of the one before it in the channel */
-export const startTracking = async ({ id, content, channelId, guildId, channel }: Message) => {
-	if (channel.isDMBased())
-		return;
-	const { channelName, categoryName } = getNames(channel);
-	console.info("Combat started in ", channelName, categoryName);
-	await insertInit({ channelId, channelName, categoryName, messageId: id, guildId: guildId ?? "", content });
-	clearUnreadable(channelId);
-	getIO().emit("updateGuild", guildId);
-};
-
-const isNewer = (id: string, otherId: string) => BigInt(id) > BigInt(otherId);
+const isFromAvrae = ({ author }: Message) => author.id === avraeId;
 
 const getNewest = (messages: Message[]) => messages.reduce<Message | undefined>(
 	(newest, message) => newest && isNewer(newest.id, message.id) ? newest : message,
 	undefined
 );
 
-/** Compare what is known about a channel with what is in Discord now */
-const checkChannel = async (channelId: string) => {
-	const current = await collections.activeInits?.findOne({ channelId, ...activeOnly });
-	// Threads which were archived are not in the cache. Only look those up when they had a combat.
+/** Get a channel in which there can be a combat. Threads which were archived are not in the cache, so those are only looked up when they had one. */
+const findChannel = async (channelId: string, hasCombat: boolean) => {
 	const channels = getReadyClient()?.channels;
-	const channel = channels?.cache.get(channelId)
-		?? (current ? await channels?.fetch(channelId) : undefined);
-	if (!channel?.isTextBased() || channel.isDMBased())
-		return;
+	const channel = channels?.cache.get(channelId) ?? (hasCombat ? await channels?.fetch(channelId) : undefined);
+	return channel?.isTextBased() && !channel.isDMBased() ? channel : undefined;
+};
 
-	const [pins, recent, tracked] = await Promise.all([
-		// Only an extra place to look, for when the message is further back than the recent ones
-		channel.messages.fetchPins({ limit: 50 })
-			.then(({ items }) => items.map(({ message }) => message))
-			.catch((error): Message[] => {
-				console.error(`Could not look at the pins of channel ${channelId}: `, error);
-				return [];
-			}),
-		channel.messages.fetch({ limit: 100 }),
-		// A message which was deleted says nothing about the combat, so leave that one as it is
-		current ? channel.messages.fetch({ message: current.messageId, force: true }).catch(() => undefined) : undefined
-	]);
-	const lastEnd = getNewest([...recent.values()].filter(({ author, content }) => author.id === avraeId && content === endedText));
-	// Only the newest one counts, as the messages from before a reroll look like a combat which did not end
-	const newest = getNewest([...pins, ...recent.values()].filter(({ author, content, editedTimestamp }) =>
-		author.id === avraeId
-		// Copies from "!init list" are never edited
-		&& editedTimestamp !== null
-		&& isInitiative(content)));
-	const started = newest
+/** The messages of Avrae which are pinned. Only an extra place to look, for when the one of the combat is further back than the recent ones. */
+const fetchPins = async ({ id, messages }: GuildTextBasedChannel) => {
+	try {
+		const { items } = await messages.fetchPins({ limit: 50 });
+		return items.map(({ message }) => message).filter(isFromAvrae);
+	}
+	catch (error) {
+		console.error(`Could not look at the pins of channel ${id}: `, error);
+		return [];
+	}
+};
+
+/** The message of the combat which is going on, if there is one in these messages */
+const findRunning = (messages: Message[], lastEnd?: Message) => {
+	// Only the newest one counts, as the messages from before a reroll look like a combat which did not end.
+	// Copies from "!init list" are never edited.
+	const newest = getNewest(messages.filter(({ content, editedTimestamp }) => editedTimestamp !== null && isInitiative(content)));
+	return newest
 		&& !isEnded(newest.content)
 		&& (!lastEnd || isNewer(newest.id, lastEnd.id))
 		&& Date.now() - (newest.editedTimestamp ?? 0) < abandonedAfterMs
 		? newest
 		: undefined;
+};
 
-	const isReplaced = started !== undefined && (!current || isNewer(started.id, current.messageId));
+/** Compare what is known about a channel with what is in Discord now */
+const checkChannel = async (channelId: string) => {
+	const current = await collections.activeInits?.findOne({ channelId, ...activeOnly });
+	const channel = await findChannel(channelId, Boolean(current));
+	if (!channel)
+		return;
+
+	const [pins, recent, tracked] = await Promise.all([
+		fetchPins(channel),
+		channel.messages.fetch({ limit: 100 }).then(messages => [...messages.values()].filter(isFromAvrae)),
+		// A message which was deleted says nothing about the combat, so leave that one as it is
+		current ? channel.messages.fetch({ message: current.messageId, force: true }).catch(() => undefined) : undefined
+	]);
+	const lastEnd = getNewest(recent.filter(({ content }) => content === endedText));
+	const running = findRunning([...pins, ...recent], lastEnd);
 
 	if (current && tracked && isEnded(tracked.content))
 		await endInit(channelId, tracked.id);
@@ -86,10 +77,10 @@ const checkChannel = async (channelId: string) => {
 		await updateInit(tracked.id, tracked.content);
 
 	// Avrae also moves a running combat to a new message when the initiative is rerolled
-	if (isReplaced)
-		await startTracking(started);
+	if (running && (!current || isNewer(running.id, current.messageId)))
+		await startTracking(running);
 
-	const empty = getNewest(pins.filter(message => message.author.id === avraeId && looksUnreadable(message)));
+	const empty = getNewest(pins.filter(looksUnreadable));
 	if (empty)
 		queueUnreadable(empty, getNames(channel).channelName);
 };

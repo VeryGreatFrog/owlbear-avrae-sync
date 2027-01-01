@@ -5,8 +5,8 @@ import IconLink from "~icons/lucide/link";
 import IconStart from "~icons/lucide/play";
 import IconPost from "~icons/lucide/send";
 import IconStop from "~icons/lucide/square";
-import room from "../managers/ChannelConnection";
 import mapPicture from "../managers/map/MapPicture";
+import room from "../managers/room/RoomSettings";
 
 const code = ref("");
 const linkProblem = ref("");

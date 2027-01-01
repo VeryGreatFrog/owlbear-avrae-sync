@@ -1,22 +1,19 @@
-import type { Image, Item } from "@owlbear-rodeo/sdk";
+/* Keeps the tokens up to date with the combat in Discord: when to load it, and when to draw it */
+import type { Item } from "@owlbear-rodeo/sdk";
 import type { CombatantData, Shortened } from "../../types";
-import type { Changes } from "../markers/TokenMarkers";
 import type { FollowedCombat } from "./FollowedCombat";
 import type { Combat } from "./InitiativeRequest";
 import OBR from "@owlbear-rodeo/sdk";
 import { reactive, watch } from "vue";
 import { createQueue, getPluginId, isPlayerGM } from "../../helper";
-import room from "../ChannelConnection";
-import { isDead } from "../markers/HealthMarkers";
-import { findLeftBehind } from "../markers/MarkerPlaces";
-import { getDeadCombatant, getMarker, isMarker } from "../markers/Markers";
-import { clearMarkers, hasChanged, updateMarkers } from "../markers/TokenMarkers";
+import room from "../room/RoomSettings";
 import nameLinks, { normalizeName } from "../tokens/NameLinks";
-import { getTokenName, isCharacterToken } from "../tokens/Tokens";
 import drawer, { initDrawer, pauseDrawing } from "./Drawer";
 import { readFollowedCombat } from "./FollowedCombat";
 import { createNoCombat, nothingShortened, requestCombat } from "./InitiativeRequest";
 import { drawMissedDeaths, findMissedDeaths, missedDeaths } from "./MissedDeaths";
+import { compareTokens, findNewLeftBehind, readTokens } from "./TokenChanges";
+import { drawTokens, forgetSkipped, removeMarkers, takeDeselected } from "./TokenDrawing";
 
 // Asks whoever draws on the tokens to draw everything again
 const resyncChannel = getPluginId("resync");
@@ -33,68 +30,21 @@ let retryTimer: ReturnType<typeof setTimeout> | undefined;
 const changedTokenIds = new Set<string>();
 let changedTokensTimer: ReturnType<typeof setTimeout> | undefined;
 
-// The size of every character token as last seen, by item ID
-let knownSizes = new Map<string, string>();
+// The tokens in the open scene, as last seen
+let knownTokens = readTokens([]);
 
-// Everything which determines how large a token is on the map
-const getSizeKey = ({ scale, image, grid }: Image) => [scale.x, scale.y, image.width, image.height, grid.dpi].join();
+/** What Avrae leaves out of the initiative, as a list to notice when it gets longer */
+const describeShortened = ({ notesHidden, nearlyFull, groups }: Shortened) => [
+	...notesHidden ? ["notes"] : [],
+	...nearlyFull ? ["full"] : [],
+	...groups.map(({ name }) => `group ${name}`)
+];
 
-// Markers which were left behind by their token, and are already being drawn again
-let knownLeftBehind = new Set<string>();
-
-// Tokens which missed an update because someone had them selected
-const skippedTokenIds = new Set<string>();
-
-/** The tokens which are selected by anyone in the room */
-const getSelectedIds = async () => {
-	const [selection, players] = await Promise.all([OBR.player.getSelection(), OBR.party.getPlayers()]);
-	return new Set([...selection ?? [], ...players.flatMap(player => player.selection ?? [])]);
-};
-
-const noChanges: Changes = { toAdd: [], toDelete: [] };
-
-/** What the tokens are drawn from */
-interface Drawing {
-	combatants: Record<string, CombatantData>;
-	/** The combatants as they are on the tokens now. Who is not in it is drawn from scratch. */
-	drawn: Partial<Record<string, CombatantData>>;
-	/** The tokens to leave alone, as someone is using them */
-	selectedIds: Set<string>;
-	sceneDpi: number;
-}
-
-/** Find out what to change on a token. When it is selected that is nothing, but it is remembered if it has to be drawn later. */
-const getChanges = async (item: Image, markers: Item[], { combatants, drawn, selectedIds, sceneDpi }: Drawing): Promise<Changes> => {
-	const names = Object.keys(combatants);
-	// Without any combatants the last state is kept until it is cleared
-	if (names.length === 0)
-		return noChanges;
-
-	const isSelected = selectedIds.has(item.id);
-	const name = nameLinks.findCombatantName(item, names);
-	const combatant = name === undefined ? undefined : combatants[name];
-	if (name === undefined || !combatant) {
-		const changes = await clearMarkers(item, markers, names, missedDeaths.get(item.id), sceneDpi);
-		if (isSelected) {
-			if (changes.toAdd.length > 0 || changes.toDelete.length > 0)
-				skippedTokenIds.add(item.id);
-			return noChanges;
-		}
-		missedDeaths.delete(item.id);
-		return changes;
-	}
-
-	if (isSelected) {
-		if (hasChanged(combatant, drawn[name]))
-			skippedTokenIds.add(item.id);
-		if (isDead(combatant.hpStatus))
-			missedDeaths.set(item.id, name);
-		else
-			missedDeaths.delete(item.id);
-		return noChanges;
-	}
-	missedDeaths.delete(item.id);
-	return updateMarkers(item, combatant, drawn[name], markers, sceneDpi);
+/** Tell the GM when Avrae starts to leave more out, as the extension window is often closed */
+const warnShortened = async (parts: string[], oldParts: string[]) => {
+	if (parts.every(part => oldParts.includes(part)) || !await isPlayerGM())
+		return;
+	await OBR.notification.show("Avrae shortened the initiative, so some tokens show their last known state. Open the extension for details.", "WARNING");
 };
 
 // Updates run one at a time, as overlapping ones would both add the same markers
@@ -204,7 +154,7 @@ const tokenManager = reactive({
 
 		if (followed)
 			await this.resumeCombat(followed, combatants);
-		if (!await this.drawTokens(combatants, onlyIds))
+		if (!await drawTokens(combatants, this.combatantCache, onlyIds))
 			return;
 		await followed?.save([...missedDeaths.values()]);
 		if (!onlyIds) {
@@ -221,77 +171,23 @@ const tokenManager = reactive({
 			await drawMissedDeaths();
 			await followed.save([]);
 		}
-		await this.removeMarkers(true);
+		await removeMarkers(true);
 		this.combatantCache = {};
-		skippedTokenIds.clear();
+		forgetSkipped();
 	},
 	/** Catch up with what happened in this scene while nobody had the room open */
 	async resumeCombat({ isNew, newDead }: FollowedCombat, combatants: Record<string, CombatantData>) {
 		if (isNew) {
 			// The combat before this one ended in the meantime, so nothing it left behind counts anymore
 			missedDeaths.clear();
-			await this.removeMarkers(true);
+			await removeMarkers(true);
 			this.combatantCache = {};
 		}
 		await findMissedDeaths(newDead.filter(name => !(name in combatants)), Object.keys(combatants));
 	},
-	/** Change what is different on the tokens in this scene. Returns false when someone else took over before that. */
-	async drawTokens(combatants: Record<string, CombatantData>, onlyIds?: Set<string>) {
-		const sceneDpi = await OBR.scene.grid.getDpi();
-		const markers = await OBR.scene.items.getItems(isMarker);
-		const items = (await OBR.scene.items.getItems(isCharacterToken)).filter(item => !onlyIds || onlyIds.has(item.id));
-		const drawing: Drawing = {
-			combatants,
-			// Redrawn tokens may show another combatant, so nothing on them can be reused
-			drawn: onlyIds ? {} : this.combatantCache,
-			// A token is still selected while it is being renamed, so only skip selected tokens in regular updates
-			selectedIds: onlyIds ? new Set() : await getSelectedIds(),
-			sceneDpi
-		};
-
-		const toAdd: Item[] = [];
-		const toDelete = new Set<string>();
-		for (const item of items) {
-			const changes = await getChanges(item, markers.filter(({ attachedTo }) => attachedTo === item.id), drawing);
-			toAdd.push(...changes.toAdd);
-			changes.toDelete.forEach(id => toDelete.add(id));
-			if (onlyIds)
-				skippedTokenIds.delete(item.id);
-		}
-
-		if (!onlyIds) {
-			// Also on selected tokens, as only one combatant or group can have the turn
-			const names = Object.keys(combatants);
-			const hasTurn = (item: Image) => combatants[nameLinks.findCombatantName(item, names) ?? ""]?.isCurrentTurn === true;
-			const currentIds = new Set(items.filter(hasTurn).map(({ id }) => id));
-			markers.filter(marker => Boolean(getMarker(marker)?.isCurrentTurn) && !currentIds.has(marker.attachedTo ?? ""))
-				.forEach(({ id }) => toDelete.add(id));
-		}
-		// Whoever took over does not know about these markers, so they would be on the tokens twice
-		if (!drawer.isActive)
-			return false;
-		if (toAdd.length > 0)
-			await OBR.scene.items.addItems(toAdd);
-		try {
-			if (toDelete.size > 0)
-				await OBR.scene.items.deleteItems([...toDelete]);
-		}
-		catch (error) {
-			// Do not leave the new markers on top of the old ones
-			await OBR.scene.items.deleteItems(toAdd.map(({ id }) => id)).catch(() => {});
-			throw error;
-		}
-		return true;
-	},
 	/** Redraw the tokens which missed an update while they were selected, and no longer are */
 	async redrawDeselected() {
-		if (skippedTokenIds.size === 0)
-			return;
-
-		const selectedIds = await getSelectedIds();
-		const deselected = [...skippedTokenIds].filter(id => !selectedIds.has(id));
-		deselected.forEach(id => skippedTokenIds.delete(id));
-		this.redrawTokens(deselected);
+		this.redrawTokens(await takeDeselected());
 	},
 	/** Run something after the updates which are under way */
 	queueUpdate(update: () => Promise<void>) {
@@ -350,32 +246,23 @@ const tokenManager = reactive({
 	},
 	/** Remember the names and sizes of all tokens, and redraw the ones which were added, renamed or resized */
 	trackTokens(items: Item[]) {
-		const tokens = items.filter(isCharacterToken);
-		// Compare the label too: a token without one goes by its item name, but is not matched automatically
-		const names = new Map(tokens.map(item => [item.id, getTokenName(item)]));
-		const labels = new Map(tokens.map(item => [item.id, item.text.plainText]));
-		const sizes = new Map(tokens.map(item => [item.id, getSizeKey(item)]));
+		const tokens = readTokens(items);
+		const { added, changed } = compareTokens(knownTokens, tokens);
+		knownTokens = tokens;
+		this.tokenNames = tokens.names;
+		this.tokenLabels = tokens.labels;
+		this.redrawTokens(changed);
 		// A scene which just opened is drawn as a whole, so its tokens do not count as added
-		const changed = tokens.filter(({ id }) =>
-			this.tokenLabels.has(id)
-				? this.tokenLabels.get(id) !== labels.get(id)
-				|| this.tokenNames.get(id) !== names.get(id)
-				|| knownSizes.get(id) !== sizes.get(id)
-				: this.isSceneLoaded);
-
-		knownSizes = sizes;
-		this.tokenNames = names;
-		this.tokenLabels = labels;
-		this.redrawTokens(changed.map(item => item.id));
-		this.redrawLeftBehind(items);
+		if (this.isSceneLoaded)
+			this.redrawTokens(added);
+		if (drawer.isActive)
+			this.redrawTokens(findNewLeftBehind(items));
 	},
-	/** Redraw the tokens which were moved without everything that is drawn on them. Once per marker, in case that does not help. */
-	redrawLeftBehind(items: Item[]) {
-		if (!drawer.isActive)
-			return;
-		const leftBehind = [...findLeftBehind(items)];
-		this.redrawTokens(leftBehind.filter(([, markerIds]) => markerIds.some(id => !knownLeftBehind.has(id))).map(([id]) => id));
-		knownLeftBehind = new Set(leftBehind.flatMap(([, markerIds]) => markerIds));
+	/** Redraw the tokens involved in a link which was added, changed or removed */
+	redrawLinked(links: Record<string, string>, oldLinks: Record<string, string>) {
+		const changed = Object.keys({ ...links, ...oldLinks }).filter(name => links[name] !== oldLinks[name]);
+		const names = new Set(changed.flatMap(name => [name, links[name] ?? name, oldLinks[name] ?? name]).map(normalizeName));
+		this.redrawTokens([...this.tokenNames].filter(([, name]) => names.has(normalizeName(name))).map(([id]) => id));
 	},
 	async init() {
 		await nameLinks.init();
@@ -397,24 +284,8 @@ const tokenManager = reactive({
 		OBR.player.onChange(() => void this.redrawDeselected());
 		OBR.party.onChange(() => void this.redrawDeselected());
 
-		// Redraw the tokens involved in a link which was added, changed or removed
-		watch(() => nameLinks.links, (links, oldLinks) => {
-			const changed = Object.keys({ ...links, ...oldLinks }).filter(name => links[name] !== oldLinks[name]);
-			const names = new Set(changed.flatMap(name => [name, links[name] ?? name, oldLinks[name] ?? name]).map(normalizeName));
-			this.redrawTokens([...this.tokenNames].filter(([, name]) => names.has(normalizeName(name))).map(([id]) => id));
-		});
-
-		// The extension window is often closed, so also tell the GM when Avrae starts to leave more out
-		const getShortenedParts = () => [
-			...this.shortened.notesHidden ? ["notes"] : [],
-			...this.shortened.nearlyFull ? ["full"] : [],
-			...this.shortened.groups.map(({ name }) => `group ${name}`)
-		];
-		watch(getShortenedParts, async (parts, oldParts) => {
-			if (parts.every(part => oldParts.includes(part)) || !await isPlayerGM())
-				return;
-			await OBR.notification.show("Avrae shortened the initiative, so some tokens show their last known state. Open the extension for details.", "WARNING");
-		});
+		watch(() => nameLinks.links, (links, oldLinks) => this.redrawLinked(links, oldLinks));
+		watch(() => describeShortened(this.shortened), warnShortened);
 
 		OBR.broadcast.onMessage(resyncChannel, () => this.syncTokens(true));
 		// Someone else may have left the tokens as they were a while ago
@@ -425,16 +296,10 @@ const tokenManager = reactive({
 		watch(() => room.channelId, () => this.syncTokens(true));
 		this.syncTokens(true);
 	},
-	/** Remove what was drawn on the tokens in this scene. With `keepDead`, the skull on dead creatures stays. */
-	async removeMarkers(keepDead = false) {
-		const markers = await OBR.scene.items.getItems(item => isMarker(item) && !(keepDead && getDeadCombatant(item) !== undefined));
-		if (markers.length > 0)
-			await OBR.scene.items.deleteItems(markers.map(({ id }) => id));
-	},
 	/** Remove everything from the tokens. With `stop`, also disconnect the channel, so that nothing is drawn again. */
 	async clear(stop = false) {
 		missedDeaths.clear();
-		await this.removeMarkers();
+		await removeMarkers();
 		if (stop)
 			await room.setChannel("");
 	},

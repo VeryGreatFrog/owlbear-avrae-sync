@@ -13,8 +13,6 @@ export const isPlainObject = (item: unknown): item is Record<string, unknown> =>
 export const isPosition = (value: unknown): value is Vector2 =>
 	isPlainObject(value) && Number.isFinite(value.x) && Number.isFinite(value.y);
 
-export const capitalizeFirstLetter = (string: string) => string.charAt(0).toUpperCase() + string.slice(1);
-
 /** Whether this is the extension of a GM. Everyone in the room gets the same updates, but only a GM may change things. */
 export const isPlayerGM = async () => await OBR.player.getRole() === "GM";
 

@@ -1,17 +1,14 @@
 import type { Collection } from "mongodb";
+import type { Day, KnownServer } from "./admin/growth.js";
+import type { Problem } from "./admin/problems.js";
+import type { Room } from "./admin/rooms.js";
 import type { InitData } from "./combats.js";
-import type { Day, KnownServer } from "./growth.js";
 import type { MapLink, MapPicture } from "./mapLinks.js";
-import type { Problem } from "./problems.js";
-import type { Room } from "./rooms.js";
 import { MongoClient, ServerApiVersion } from "mongodb";
 import { setWorking } from "../app/status.js";
+import { prepareAdminData } from "./admin/prepare.js";
 
 const retryDelayMs = 10_000;
-// How long to keep what is only for the admin page
-const problemDays = 30;
-const roomDays = 365;
-const removedServerDays = 365;
 
 /** Not set until the database was reached for the first time */
 export const collections: {
@@ -36,23 +33,6 @@ const loadMessageCache = async () => {
 	for (const { messageId } of inits)
 		trackedMessageCache.add(messageId);
 	console.info(`MongoDB: Loaded ${trackedMessageCache.size} messages to the cache to watch.`);
-};
-
-/** Let the database remove what is old by itself, and keep one entry per room and problem */
-const prepareAdminData = async () => {
-	const daySeconds = 24 * 60 * 60;
-	try {
-		await collections.problems?.createIndex({ key: 1 }, { unique: true });
-		await collections.problems?.createIndex({ lastAt: 1 }, { expireAfterSeconds: problemDays * daySeconds });
-		await collections.rooms?.createIndex({ roomHash: 1 }, { unique: true });
-		await collections.rooms?.createIndex({ lastSeenAt: 1 }, { expireAfterSeconds: roomDays * daySeconds });
-		await collections.days?.createIndex({ day: 1 }, { unique: true });
-		// Servers which still have the bot have no such date, so they stay
-		await collections.servers?.createIndex({ removedAt: 1 }, { expireAfterSeconds: removedServerDays * daySeconds });
-	}
-	catch (error) {
-		console.error("Could not prepare the database for the admin page: ", error);
-	}
 };
 
 const createClient = () => new MongoClient(process.env.MONGO_DB_CONNECTION ?? "", {

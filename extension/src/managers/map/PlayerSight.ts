@@ -1,9 +1,8 @@
 import type { Image } from "@owlbear-rodeo/sdk";
-import { getImageCorners } from "./MapCanvas";
 import { checkFog, createFogCheck, drawFog, readFog } from "./MapFog";
 import { getFrame } from "./MapFrames";
 import { isVisible } from "./MapImage";
-import { getBox } from "./MapOutlines";
+import { getBox, getImageCorners } from "./MapOutlines";
 import { readScene } from "./MapReader";
 
 /**

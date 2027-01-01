@@ -1,5 +1,6 @@
 import type { MapMode } from "../contract.js";
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
+import { hash } from "../helper.js";
 import { collections } from "./database.js";
 
 /** Lets one browser post map pictures in one channel */
@@ -35,8 +36,6 @@ export const codeMinutes = 10;
 
 // Codes are short-lived, so they do not have to survive a restart
 const codes = new Map<string, { channelId: string; userId: string; expiresAt: number }>();
-
-const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /** Make a code which links one browser to this channel, once */
 export const createCode = (channelId: string, userId: string) => {

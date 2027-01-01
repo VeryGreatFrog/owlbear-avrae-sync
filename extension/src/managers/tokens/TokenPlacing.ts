@@ -1,30 +1,23 @@
-/* Places a token for combatants which have none. Only a GM can do this. */
 import type { Image } from "@owlbear-rodeo/sdk";
 import type { TokenImage } from "./TokenImages";
 import OBR, { buildImage, isImage } from "@owlbear-rodeo/sdk";
 import { computed, reactive, watch } from "vue";
-import { getPluginId, isPlayerGM } from "../../helper";
+import { getPluginId } from "../../helper";
+import { readStored, store } from "../../storage";
+import { countOf } from "../../text";
 import tokenManager from "../combat/TokenManager";
-import { getImageCorners } from "../map/MapCanvas";
-import { getBox } from "../map/MapOutlines";
+import { getBox, getImageCorners } from "../map/MapOutlines";
 import { isMarker } from "../markers/Markers";
-import { noteUse } from "../Uses";
+import { noteUse } from "../room/Uses";
 import { findFreeSpots } from "./FreeSpots";
 import { missingNames } from "./MissingTokens";
 import nameLinks from "./NameLinks";
+/* Places a token for combatants which have none. Only a GM can do this. */
+import { runTokenAction } from "./TokenAction";
 import tokenImages, { getKind } from "./TokenImages";
 import { countCells, isCharacterToken } from "./Tokens";
 
 const getHidingKey = () => getPluginId(`hidesNewCreatures/${OBR.room.id}`);
-
-const readHiding = () => {
-	try {
-		return localStorage.getItem(getHidingKey()) !== "false";
-	}
-	catch {
-		return true;
-	}
-};
 
 const placing = reactive({
 	isBusy: false,
@@ -35,12 +28,7 @@ const placing = reactive({
 
 	setHiding(isOn: boolean) {
 		this.hidesCreatures = isOn;
-		try {
-			localStorage.setItem(getHidingKey(), String(isOn));
-		}
-		catch {
-			// Some browsers block this inside Owlbear. The choice then works until the room is closed.
-		}
+		store(getHidingKey(), isOn);
 	}
 });
 
@@ -112,7 +100,7 @@ const placeTokens = async (kinds: string[]) => {
 	const hidden = tokens.filter(({ visible }) => !visible).length;
 	const left = names.length - tokens.length;
 	await OBR.notification.show([
-		`Placed ${tokens.length} ${tokens.length === 1 ? "token" : "tokens"}.`,
+		`Placed ${countOf(tokens.length, "token")}.`,
 		hidden > 0 ? `${hidden} hidden from players until you show ${hidden === 1 ? "it" : "them"}.` : "",
 		left > 0 ? `No free space for ${left} more.` : ""
 	].filter(part => part !== "").join(" "), "SUCCESS");
@@ -131,35 +119,15 @@ const removePlacedTokens = async () => {
 	placing.lastIds = [];
 };
 
-/** Run one of these at a time, and not while the tokens are being drawn */
-const run = async (action: () => Promise<void>, errorMessage: string) => {
-	if (placing.isBusy)
-		return;
-	placing.isBusy = true;
-	tokenManager.queueUpdate(async () => {
-		try {
-			if (await isPlayerGM() && await OBR.scene.isReady())
-				await action();
-		}
-		catch (error) {
-			console.error(errorMessage, error);
-			await OBR.notification.show(errorMessage, "ERROR");
-		}
-		finally {
-			placing.isBusy = false;
-		}
-	});
-};
-
 /** Place a token for everyone of these kinds who has none, near the middle of the GM's view */
-export const placeMissingTokens = async (kinds: string[]) => run(async () => placeTokens(kinds), "Could not place the tokens.");
+export const placeMissingTokens = (kinds: string[]) => runTokenAction(placing, async () => placeTokens(kinds), "Could not place the tokens.");
 
 /** Remove the tokens which were placed last */
-export const undoPlacing = async () => run(removePlacedTokens, "Could not remove the tokens.");
+export const undoPlacing = () => runTokenAction(placing, removePlacedTokens, "Could not remove the tokens.");
 
 export const initTokenPlacing = () => {
 	tokenImages.init();
-	placing.hidesCreatures = readHiding();
+	placing.hidesCreatures = readStored(getHidingKey()) !== false;
 	// Once the fight goes on, the tokens are in use and should not disappear with one click
 	const getTurn = () => {
 		const { currentCombatants, round } = tokenManager;

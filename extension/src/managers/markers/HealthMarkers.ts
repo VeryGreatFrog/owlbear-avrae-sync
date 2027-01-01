@@ -1,7 +1,7 @@
 /* Draws the health of a combatant on its token: a bar, a skull on dead creatures and a heart on player characters at 0 HP */
 import type { BoundingBox, Image, Item, Metadata, PathCommand } from "@owlbear-rodeo/sdk";
 import type { CombatantData } from "../../types";
-import type { HealthDisplay } from "../ChannelConnection";
+import type { HealthDisplay } from "../room/RoomSettings";
 import { buildPath } from "@owlbear-rodeo/sdk";
 import { getTokenSize } from "../tokens/Tokens";
 import { attachMarker, buildMarkerText, centerText, getBarBox, getCenter } from "./MarkerBuilding";

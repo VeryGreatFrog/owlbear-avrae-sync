@@ -1,9 +1,9 @@
 import type { Guild } from "discord.js";
 import type { GuildData } from "../contract.js";
 import { PermissionFlagsBits } from "discord.js";
+import { buildStartAlias } from "../avrae/startAlias.js";
 import { collections } from "../database/database.js";
 import { getReadyClient } from "./readyClient.js";
-import { buildStartAlias } from "./startAlias.js";
 import { getUnreadableChannels } from "./unreadable.js";
 
 /** Whether the bot has no access to a channel, as far as known */

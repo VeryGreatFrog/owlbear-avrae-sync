@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { formatDay } from "./format";
 
 const props = defineProps<{
 	title: string;
 	/** One for each day without gaps, with the oldest first. A day without a value was not saved. */
 	days: { day: number; value?: number }[];
 }>();
-
-const formatDay = (day: number) => new Date(day).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" });
 
 /** The day under the pointer, or chosen with the arrow keys */
 const chosen = ref<number>();

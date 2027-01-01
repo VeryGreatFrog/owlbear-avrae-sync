@@ -1,4 +1,4 @@
-import type { BoundingBox, Curve, Item, Line, Path, PathCommand, Shape, Vector2 } from "@owlbear-rodeo/sdk";
+import type { BoundingBox, Curve, Image, Item, Line, Path, PathCommand, Shape, Vector2 } from "@owlbear-rodeo/sdk";
 import { Command, isCurve, isLine, isPath, isShape } from "@owlbear-rodeo/sdk";
 
 export type Drawing = Shape | Path | Curve | Line;
@@ -23,6 +23,16 @@ export const toMap = ({ position, rotation, scale }: Item) => {
 		x: position.x + x * scale.x * cos - y * scale.y * sin,
 		y: position.y + x * scale.x * sin + y * scale.y * cos
 	});
+};
+
+/** Where the corners of an image are on the map */
+export const getImageCorners = (item: Image, dpi: number): [topLeft: Vector2, topRight: Vector2, bottomRight: Vector2, bottomLeft: Vector2] => {
+	const scale = dpi / item.grid.dpi;
+	const { offset } = item.grid;
+	const [left, top] = [-offset.x * scale, -offset.y * scale];
+	const [right, bottom] = [left + item.image.width * scale, top + item.image.height * scale];
+	const place = toMap(item);
+	return [place({ x: left, y: top }), place({ x: right, y: top }), place({ x: right, y: bottom }), place({ x: left, y: bottom })];
 };
 
 export interface Box { minX: number; minY: number; maxX: number; maxY: number }

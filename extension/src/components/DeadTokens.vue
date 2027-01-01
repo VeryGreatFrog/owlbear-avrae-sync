@@ -2,8 +2,9 @@
 import { computed, reactive, watch } from "vue";
 import IconDelete from "~icons/lucide/trash-2";
 import IconUndo from "~icons/lucide/undo-2";
+import { useIsGM } from "../composables/useIsGM";
 import deleting, { deadTokens, deleteDeadTokens, isNumbered, undoableCount, undoDeleting } from "../managers/tokens/DeadTokens";
-import { useIsGM } from "../useIsGM";
+import { countOf } from "../text";
 
 const isGM = useIsGM();
 
@@ -18,7 +19,6 @@ watch(unsure, names => [...ticked].filter(name => !names.includes(name)).forEach
 const chosenIds = computed(() => deadTokens.value.filter(({ name }) => isNumbered(name) || ticked.has(name)).map(({ id }) => id));
 
 const toggle = (name: string) => ticked.has(name) ? ticked.delete(name) : ticked.add(name);
-const countTokens = (amount: number) => `${amount} ${amount === 1 ? "token" : "tokens"}`;
 </script>
 
 <template>
@@ -26,10 +26,10 @@ const countTokens = (amount: number) => `${amount} ${amount === 1 ? "token" : "t
 		<div class="title">
 			<h2>Dead Creatures</h2>
 			<button v-if="undoableCount > 0" type="button" class="quiet" :disabled="deleting.isBusy" title="Put back the tokens which were just deleted" @click="undoDeleting()">
-				<IconUndo /> Undo {{ countTokens(undoableCount) }}
+				<IconUndo /> Undo {{ countOf(undoableCount, "token") }}
 			</button>
 			<button v-if="chosenIds.length > 0" type="button" :disabled="deleting.isBusy" title="Delete them from the scene" @click="deleteDeadTokens(chosenIds)">
-				<IconDelete /> Delete {{ countTokens(chosenIds.length) }}
+				<IconDelete /> Delete {{ countOf(chosenIds.length, "token") }}
 			</button>
 		</div>
 		<p v-if="creatures.length > 0" class="names">

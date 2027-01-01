@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import IconWarning from "~icons/lucide/triangle-alert";
-import { failures } from "../managers/Failures";
+import { failures } from "../managers/room/Failures";
 </script>
 
 <template>
