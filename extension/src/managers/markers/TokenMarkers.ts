@@ -18,7 +18,7 @@ export interface Changes {
 
 /** Whether anything which is drawn on the token is different */
 export const hasChanged = (combatant: CombatantData, cached?: CombatantData) =>
-	(["hp", "maxHp", "thp", "hpStatus", "ac", "conditions", "isCurrentTurn", "isHidden", "isPlayer"] as const).some(key => combatant[key] !== cached?.[key]);
+	(["hp", "maxHp", "thp", "hpStatus", "ac", "conditions", "isConditionsOutdated", "isCurrentTurn", "isHidden", "isPlayer"] as const).some(key => combatant[key] !== cached?.[key]);
 
 /**
  * Draw what changed about a combatant on its token
@@ -29,7 +29,7 @@ export const hasChanged = (combatant: CombatantData, cached?: CombatantData) =>
  * @param sceneDpi The size of a grid cell
  */
 export const updateMarkers = async (item: Image, combatant: CombatantData, cached: CombatantData | undefined, markers: Item[], sceneDpi: number): Promise<Changes> => {
-	const { name, hp, maxHp, thp, hpStatus, ac, conditions, isCurrentTurn, isHidden } = combatant;
+	const { name, hp, maxHp, thp, hpStatus, ac, conditions, isConditionsOutdated, isCurrentTurn, isHidden } = combatant;
 	const boundingBox = await OBR.scene.items.getItemBounds([item.id]);
 	const toAdd: Item[] = [];
 	// Nothing from before should stay when everything is drawn again, like conditions which ended in the meantime
@@ -65,8 +65,8 @@ export const updateMarkers = async (item: Image, combatant: CombatantData, cache
 		remove("isArmorClass");
 	else if (ac !== cached?.ac)
 		replace("isArmorClass", buildArmorClassToken(item, boundingBox, ac, sceneDpi));
-	if (conditions !== cached?.conditions)
-		replace("isCondition", conditions === undefined ? [] : buildConditionTokens(item, boundingBox, conditions, sceneDpi));
+	if (conditions !== cached?.conditions || isConditionsOutdated !== cached?.isConditionsOutdated)
+		replace("isCondition", conditions === undefined ? [] : buildConditionTokens(item, boundingBox, conditions, sceneDpi, isConditionsOutdated));
 	if (isCurrentTurn !== cached?.isCurrentTurn)
 		replace("isCurrentTurn", isCurrentTurn === undefined ? [] : [buildCurrentTurnToken(item, boundingBox, sceneDpi)]);
 	return { toAdd, toDelete };

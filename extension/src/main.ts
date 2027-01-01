@@ -6,6 +6,7 @@ import room from "./managers/ChannelConnection.ts";
 import tokenManager from "./managers/combat/TokenManager.ts";
 import { reportFailure, startPart } from "./managers/Failures.ts";
 import mapPicture from "./managers/map/MapPicture.ts";
+import { initEffectMenu } from "./managers/markers/EffectMenu.ts";
 import { initMovement } from "./managers/movement/Movement.ts";
 import { initFailureReports, initRoomReport } from "./managers/Reports.ts";
 import { initCopyTargets } from "./managers/tokens/CopyTargets.ts";
@@ -19,6 +20,7 @@ OBR.onReady(async () => {
 	initRoomReport();
 	await startPart("updating tokens", async () => tokenManager.init());
 	await startPart("copying targets", initCopyTargets);
+	await startPart("the effects in the menu of tokens", initEffectMenu);
 	await startPart("movement", initMovement);
 	await startPart("placing tokens", initTokenPlacing);
 	await startPart("the map in Discord", () => mapPicture.init());

@@ -73,7 +73,7 @@ const problem = computed(() => {
 	if (server.outage === "discord")
 		return { type: "offline", title: "Waiting for Discord", help: "The server is connecting to Discord. Tokens don't update until then." } as const;
 	if (server.outage === "database")
-		return { type: "offline", title: "Initiative Leap has an outage", help: "The server can't reach its database, so tokens don't update right now. It keeps trying." } as const;
+		return { type: "offline", title: "Initiative Leap has an outage", help: "The server can't reach its database, so tokens don't update right now." } as const;
 	if (room.guildId === "") {
 		return {
 			type: "server",

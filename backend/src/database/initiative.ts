@@ -238,7 +238,8 @@ export const updateDead = (dead: string[], { combatants }: InitiativeState) => {
 export const toResponse = ({ round = 0, combatants, notesHidden, nearlyFull }: InitiativeState): Initiative => ({
 	round,
 	combatants: Object.fromEntries(combatants.map((tracked) => {
-		const { notes, notesRound, ac, ...combatant } = tracked;
+		const { notes, notesRound, ac, ...rest } = tracked;
+		const combatant = { ...rest, isConditionsOutdated: notesHidden || tracked.isHidden || undefined };
 		const shown = isLikelyPlayer(tracked)
 			? { ...combatant, ac, isPlayer: true }
 			: combatant;

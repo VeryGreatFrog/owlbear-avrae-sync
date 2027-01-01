@@ -10,8 +10,8 @@ export default {
 	build: {
 		outDir: "../build/extension",
 		emptyOutDir: true,
-		// The extension itself, and the admin page
-		rolldownOptions: { input: ["index.html", "admin.html"] },
+		// The extension itself, the effects in the menu of a token, and the admin page
+		rolldownOptions: { input: ["index.html", "token-effects.html", "admin.html"] },
 	},
 	server: {
 		// Vite only allows localhost origins by default, but Owlbear loads the manifest and images cross-origin

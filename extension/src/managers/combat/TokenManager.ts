@@ -5,7 +5,7 @@ import type { FollowedCombat } from "./FollowedCombat";
 import type { Combat } from "./InitiativeRequest";
 import OBR from "@owlbear-rodeo/sdk";
 import { reactive, watch } from "vue";
-import { createQueue, isPlayerGM } from "../../helper";
+import { createQueue, getPluginId, isPlayerGM } from "../../helper";
 import room from "../ChannelConnection";
 import { isDead } from "../markers/HealthMarkers";
 import { getDeadCombatant, getMarker, isMarker } from "../markers/Markers";
@@ -16,6 +16,9 @@ import drawer, { initDrawer, pauseDrawing } from "./Drawer";
 import { readFollowedCombat } from "./FollowedCombat";
 import { createNoCombat, nothingShortened, requestCombat } from "./InitiativeRequest";
 import { drawMissedDeaths, findMissedDeaths, missedDeaths } from "./MissedDeaths";
+
+// Asks whoever draws on the tokens to draw everything again
+const resyncChannel = getPluginId("resync");
 
 // How long to wait after a change, so that typing a name or dragging a corner does not cause an update per step
 const redrawDelayMs = 1000;
@@ -180,14 +183,16 @@ const tokenManager = reactive({
 		return (await this.fetchInitiative()).combatants;
 	},
 
-	/** Draw the initiative on the tokens. With `onlyIds`, just those tokens are redrawn from scratch. */
+	/** Only for whoever draws on the tokens. Draw the initiative on them. With `onlyIds`, just those tokens are redrawn from scratch. */
 	async updateCombatants(onlyIds?: Set<string>) {
 		const { combatants, status, combatId, dead } = await this.fetchInitiative();
 		// A scene which is opened later is drawn at that moment
 		if (status === "none" || !await OBR.scene.isReady())
 			return;
-		// Others only get here when they ask for a resync
-		const followed = !onlyIds && drawer.isActive ? await readFollowedCombat(combatId, dead) : undefined;
+		// Someone else can take over while waiting for the initiative
+		if (!drawer.isActive)
+			return;
+		const followed = !onlyIds ? await readFollowedCombat(combatId, dead) : undefined;
 		if (status === "ended") {
 			await this.finishCombat(followed);
 			return;
@@ -195,7 +200,8 @@ const tokenManager = reactive({
 
 		if (followed)
 			await this.resumeCombat(followed, combatants);
-		await this.drawTokens(combatants, onlyIds);
+		if (!await this.drawTokens(combatants, onlyIds))
+			return;
 		await followed?.save([...missedDeaths.values()]);
 		if (!onlyIds) {
 			this.combatantCache = combatants;
@@ -225,7 +231,7 @@ const tokenManager = reactive({
 		}
 		await findMissedDeaths(newDead.filter(name => !(name in combatants)), Object.keys(combatants));
 	},
-	/** Change what is different on the tokens in this scene */
+	/** Change what is different on the tokens in this scene. Returns false when someone else took over before that. */
 	async drawTokens(combatants: Record<string, CombatantData>, onlyIds?: Set<string>) {
 		const sceneDpi = await OBR.scene.grid.getDpi();
 		const markers = await OBR.scene.items.getItems(isMarker);
@@ -257,6 +263,9 @@ const tokenManager = reactive({
 			markers.filter(marker => Boolean(getMarker(marker)?.isCurrentTurn) && !currentIds.has(marker.attachedTo ?? ""))
 				.forEach(({ id }) => toDelete.add(id));
 		}
+		// Whoever took over does not know about these markers, so they would be on the tokens twice
+		if (!drawer.isActive)
+			return false;
 		if (toAdd.length > 0)
 			await OBR.scene.items.addItems(toAdd);
 		try {
@@ -268,6 +277,7 @@ const tokenManager = reactive({
 			await OBR.scene.items.deleteItems(toAdd.map(({ id }) => id)).catch(() => {});
 			throw error;
 		}
+		return true;
 	},
 	/** Redraw the tokens which missed an update while they were selected, and no longer are */
 	async redrawDeselected() {
@@ -295,14 +305,14 @@ const tokenManager = reactive({
 			});
 		});
 	},
-	/** Draw everything again, also for players and when nothing changed */
+	/** Draw everything again, also when nothing changed. Anyone can ask for it, but the one who draws on the tokens does it. */
 	forceUpdate() {
 		room.lastUpdateMs = Date.now();
-		this.queueUpdate(async () => {
-			this.combatantCache = {};
-			await this.updateCombatants();
-			this.problem = "";
-		});
+		this.syncTokens(true);
+		if (!drawer.isActive) {
+			OBR.broadcast.sendMessage(resyncChannel, {}, { destination: "REMOTE" })
+				.catch(error => console.error("Could not ask for a resync", error));
+		}
 	},
 	/** Bring the tokens up to date. With `redraw`, also draw what did not change since the last update. */
 	syncTokens(redraw = false) {
@@ -393,6 +403,7 @@ const tokenManager = reactive({
 			await OBR.notification.show("Avrae shortened the initiative, so some tokens show their last known state. Open the extension for details.", "WARNING");
 		});
 
+		OBR.broadcast.onMessage(resyncChannel, () => this.syncTokens(true));
 		// Someone else may have left the tokens as they were a while ago
 		watch(() => drawer.isActive, isActive => isActive && this.syncTokens(true));
 		// Health is on tokens which did not change either

@@ -59,10 +59,11 @@ Nothing is sent back to Avrae.
 | `managers/ChannelConnection.ts` | The Discord server and channel that the room is connected to |
 | `managers/combat/TokenManager.ts` | Keeps the tokens up to date |
 | `managers/combat/MonsterHealth.ts` | Decides whose health players see. The tokens, the list of players and so the map in Discord all follow it. |
-| `managers/combat/Drawer.ts` | Decides whose extension draws on the tokens |
+| `managers/combat/Drawer.ts` | Decides whose extension draws on the tokens and saves the moves |
 | `managers/markers/TokenMarkers.ts` | Decides which markers on a token have to change |
 | The other files in `managers/markers/` | Drawing those markers |
 | `managers/markers/EffectIcons.ts` | Which icon an effect gets |
+| `managers/markers/EffectMenu.ts`, `effects/` | The list of effects in the menu of a token, which is a page of its own (`token-effects.html`) |
 | `managers/tokens/NameLinks.ts` | Matching combatants to tokens |
 | `managers/movement/` | The moves of the current turn |
 | `managers/tokens/TokenPlacing.ts`, `TokenImages.ts`, `FreeSpots.ts` | Placing tokens for combatants without one |
@@ -143,9 +144,11 @@ Discord does not repeat every change that the bot missed, and nobody has to keep
 
 It looks in the last 100 messages, and in the pinned ones as Avrae may have pinned a combat that is further back. It ignores combats that did not change for 7 days, as most likely nobody ended those.
 
-**The extension** asks for the combat when a room or scene opens, and when the connection is back. The scene remembers which combat its tokens show (`managers/combat/FollowedCombat.ts`). When that is another one now, the old markers are removed first. Creatures that died in the meantime still get their X, but a skull that the GM removed does not come back.
+**The extension** asks for the combat when a room or scene opens, and when the connection is back. The scene remembers which combat its tokens show (`managers/combat/FollowedCombat.ts`). When that is another one now, the old markers are removed first. Creatures that died in the meantime still get their skull, but a skull that the GM removed does not come back.
 
-This works the same for a player when there is no GM in the room, unless the room does not let players create and delete attachments and text. A GM who comes in takes over and draws everything again. The moves of the current turn are only tracked by a GM.
+This works the same for a player when there is no GM in the room, unless the room does not let players create and delete attachments and text. A GM who comes in takes over and draws everything again.
+
+The moves of the current turn (`managers/movement/`) are saved in the scene by the same person, also when the room does not let players change markers. If Owlbear does not let a player save them, everyone goes by what their own extension saw.
 
 One case is not covered: when a combat ended and a new one started in the meantime, creatures that died in the old one get no skull.
 

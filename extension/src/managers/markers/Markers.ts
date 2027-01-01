@@ -6,8 +6,19 @@ const markerKey = getPluginId("metadata");
 
 export type MarkerKind = "isHealth" | "isHealthStatus" | "isDowned" | "isArmorClass" | "isCondition" | "isCurrentTurn";
 
+/** What an icon or badge stands for, which the menu of the token explains */
+export interface ShownEffect {
+	/** The place of the icon between the others on the token */
+	index: number;
+	/** As Avrae shows them, with their duration. Effects can share an icon. */
+	effects: string[];
+	/** The path of the icon in the public folder */
+	icon?: string;
+	letters?: string;
+}
+
 /** The metadata for something which is drawn on a token */
-export const createMarker = (kind: MarkerKind, extra: { deadCombatant?: string } = {}) => ({ [markerKey]: { [kind]: true, ...extra } });
+export const createMarker = (kind: MarkerKind, extra: { deadCombatant?: string; effect?: ShownEffect } = {}) => ({ [markerKey]: { [kind]: true, ...extra } });
 
 /** What an item shows on a token, or nothing when this extension did not draw it */
 export const getMarker = (item: Item) => {
@@ -16,6 +27,20 @@ export const getMarker = (item: Item) => {
 };
 
 export const isMarker = (item: Item) => getMarker(item) !== undefined;
+
+/** What this item stands for, if it is the icon or badge of an effect */
+export const getShownEffect = (item: Item): ShownEffect | undefined => {
+	const effect = getMarker(item)?.effect;
+	if (!isPlainObject(effect) || !Array.isArray(effect.effects))
+		return undefined;
+	const { index, effects, icon, letters } = effect;
+	return {
+		index: typeof index === "number" ? index : 0,
+		effects: effects.filter(name => typeof name === "string"),
+		icon: typeof icon === "string" ? icon : undefined,
+		letters: typeof letters === "string" ? letters : undefined
+	};
+};
 
 /** The combatant whose death this item shows, if it is a dead marker */
 export const getDeadCombatant = (item: Item) => {

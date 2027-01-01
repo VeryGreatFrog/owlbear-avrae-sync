@@ -1,12 +1,14 @@
 /*
  * Shows how far the tokens of the current turn have moved, in a segment per move, and lets people take segments back.
- * The GM's extension saves the paths in the scene. Everyone draws their own lines, so that players only get those of what they can see.
+ * One person's extension saves the paths in the scene, a player's when there is no GM. Everyone draws their own lines, so that players only get those of what they can see.
  */
 import type { Image, Item, Vector2 } from "@owlbear-rodeo/sdk";
+import type { TurnPaths } from "./MovementPaths";
 import OBR from "@owlbear-rodeo/sdk";
 import { reactive, watch } from "vue";
 import { createQueue, getPluginId, isPlayerGM } from "../../helper";
 import room from "../ChannelConnection";
+import drawer from "../combat/Drawer";
 import tokenManager from "../combat/TokenManager";
 import { isVisible } from "../map/MapImage";
 import { MapUnavailableError } from "../map/MapScene";
@@ -82,27 +84,50 @@ const keepSeen = async (moves: Move[], items: Item[], playerId: string) => {
 /** The tokens whose turn it is */
 const getCurrentTokens = (items: Item[]) => getTurn() === "" ? [] : items.filter(isCharacterToken).filter(isCurrentToken);
 
-/** The moves of this turn as they are now. Without a saved path, it is unknown where a token started. */
-const readMoves = async (items: Item[], isGM: boolean) => {
+// What this extension saw itself, for when nobody can save it in the scene
+let ownPaths = noPaths;
+// The turn in which Owlbear did not let this person save the paths. Their own are then newer than the saved ones.
+let refusedTurn: string | undefined;
+
+const savePaths = async (paths: TurnPaths) => {
+	try {
+		await OBR.scene.setMetadata(createPathsMetadata(paths));
+		refusedTurn = undefined;
+	}
+	catch (error) {
+		console.error("Could not save the movement in the scene", error);
+		refusedTurn = paths.turn;
+	}
+};
+
+/** The paths to go on with. The saved ones are the same for everyone, so those go first. */
+const getKnownPaths = (saved: TurnPaths, turn: string) => {
+	const isSavedUsable = saved.turn === turn && refusedTurn !== turn;
+	return isSavedUsable || ownPaths.turn !== turn ? saved : ownPaths;
+};
+
+/** The moves of this turn as they are now */
+const readMoves = async (items: Item[]) => {
 	const saved = parsePaths(await OBR.scene.getMetadata());
 	const turn = getTurn();
 	const tokens = getCurrentTokens(items);
-	const current = updatePaths(saved, turn, tokens);
+	const current = updatePaths(getKnownPaths(saved, turn), turn, tokens);
+	if (turn !== "")
+		ownPaths = current;
 	// Without a turn it can also be an outage or an unpinned message, after which the same turn goes on
 	const isOver = tokenManager.combatStatus === "ended" || !room.tracksMovement;
 	const canSave = turn !== "" || (isOver && saved.turn !== "");
-	if (isGM && canSave && JSON.stringify(current) !== JSON.stringify(saved))
-		await OBR.scene.setMetadata(createPathsMetadata(current));
+	if (drawer.isChosen && canSave && refusedTurn !== turn && JSON.stringify(current) !== JSON.stringify(saved))
+		await savePaths(current);
 
-	const isKnown = isGM || saved.turn === turn;
-	const moves = tokens.map((token): Move => ({ token, path: current.paths[token.id] ?? [] })).filter(({ path }) => isKnown && path.length > 1);
+	const moves = tokens.map((token): Move => ({ token, path: current.paths[token.id] ?? [] })).filter(({ path }) => path.length > 1);
 	return { turn, moves };
 };
 
 /** The moves which this person gets to see, and the ones among them which they can take back */
 const readOwnMoves = async () => {
 	const [isGM, playerId, items] = await Promise.all([isPlayerGM(), OBR.player.getId(), OBR.scene.items.getItems()]);
-	const { turn, moves } = await readMoves(items, isGM);
+	const { turn, moves } = await readMoves(items);
 	if (isGM)
 		return { turn, shown: moves, undoable: moves };
 
@@ -208,7 +233,8 @@ export const clearMovement = async () => {
 		if (!await OBR.scene.isReady())
 			return;
 		const tokens = getCurrentTokens(await OBR.scene.items.getItems());
-		await OBR.scene.setMetadata(createPathsMetadata(updatePaths(noPaths, getTurn(), tokens)));
+		ownPaths = updatePaths(noPaths, getTurn(), tokens);
+		await savePaths(ownPaths);
 	}).catch(error => console.error("Could not clear the movement", error));
 	await queueUpdate();
 };
@@ -236,8 +262,8 @@ export const initMovement = () => {
 		menuQueue(async () => updateMenu(ids === "" ? [] : ids.split(",")))
 			.catch(error => console.error("Could not change the menu of the tokens", error));
 	});
-	// Every fetch gives new combatants, also when only the turn changed
-	watch(() => [tokenManager.combatants, tokenManager.combatStatus, nameLinks.links, room.tracksMovement], () => void queueUpdate());
+	// Every fetch gives new combatants, also when only the turn changed. Whoever has to save the paths now may have seen more than is saved.
+	watch(() => [drawer.isChosen, tokenManager.combatants, tokenManager.combatStatus, nameLinks.links, room.tracksMovement], () => void queueUpdate());
 	OBR.scene.onReadyChange(() => void queueUpdate());
 	OBR.scene.items.onChange(queueUpdateSoon);
 	OBR.scene.onMetadataChange(queueUpdateSoon);

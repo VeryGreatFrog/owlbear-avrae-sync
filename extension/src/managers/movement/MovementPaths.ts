@@ -5,7 +5,7 @@ import { getPluginId, isPlainObject, isPosition } from "../../helper";
 const pathsKey = getPluginId("turnPaths");
 const undoKey = getPluginId("undoneMove");
 
-/** The paths of the current turn, which the GM's extension saves in the scene */
+/** The paths of the current turn, which one person's extension saves in the scene */
 export interface TurnPaths {
 	turn: string;
 	/** By item ID */
@@ -14,7 +14,7 @@ export interface TurnPaths {
 	undone: Record<string, number>;
 }
 
-/** Set on a token in the same change which moves it back, so that it is not seen as another move. A player can do that without the GM. */
+/** Set on a token in the same change which moves it back, so that it is not seen as another move. Players may not be able to change the saved paths. */
 interface Undo {
 	turn: string;
 	/** When it was, to tell it from the one before it */

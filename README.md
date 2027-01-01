@@ -72,7 +72,7 @@ npm install
 npx nodemon
 ```
 
-It restarts after every change. It is ready when it says `Status: everything is connected.`
+It restarts after every change.
 
 ### 4. Start the extension
 
@@ -115,20 +115,6 @@ The backend reads these from `backend/.env`. Environment variables with the same
 | `frontendPath` | No | The folder with the built extension, seen from where the backend is started. This is `../extension` without it, which is right for the [build](#build-and-host-it). |
 
 Older `.env` files can also have `DISCORD_CLIENT_ID` and `DISCORD_GUILD_ID`. Those are not used.
-
-## Admin page
-
-`/admin.html` shows how many servers have the bot, how many rooms use the extension, and what goes wrong. While developing, that is `http://localhost:5173/admin.html`.
-
-You sign in with Discord, and only the owner of the bot's application gets in. For an application of a team, that is the owner of the team. To set it up, open your application in the [Discord developer portal](https://discord.com/developers/applications) and go to **OAuth2**:
-
-1. Under **Redirects**, add `http://localhost:5173/admin.html`. Online, also add `https://your-domain/admin.html`.
-2. Copy the **Client Secret** to `DISCORD_CLIENT_SECRET` in `backend/.env`, and restart the backend.
-
-Signing in lasts 30 days in that browser, also while Discord can't be reached. A new bot token signs everyone out.
-
-- **Rooms** are the ones that were opened with the extension turned on. Owlbear doesn't say who installed it, and a room only counts from when it is opened with this version. Anyone can connect to the backend, so it is an estimate.
-- **Problems** are the errors and warnings of the backend, and what failed in the extension of someone who had a room open. The same problem is counted instead of listed again, and goes away 30 days after the last time.
 
 ## Check your changes
 

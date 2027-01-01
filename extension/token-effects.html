@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Initiative Leap: effects</title>
+		<style>
+			/* Owlbear shows this inside its own menu, so there is no background */
+			body {
+				margin: 0;
+				scrollbar-color: #8888 transparent;
+				scrollbar-width: thin;
+				font:
+					400 0.875rem/1.2 Roboto,
+					system-ui,
+					sans-serif;
+			}
+
+			ul {
+				margin: 0;
+				padding: 0;
+				list-style: none;
+			}
+
+			/* The height is the same as in src/managers/markers/EffectMenu.ts */
+			li {
+				display: flex;
+				align-items: center;
+				gap: 0.5rem;
+				box-sizing: border-box;
+				min-height: 36px;
+				padding: 2px 0.75rem;
+				overflow-wrap: anywhere;
+			}
+
+			.icon {
+				flex: none;
+				width: 28px;
+				height: 28px;
+			}
+
+			.letters {
+				display: grid;
+				place-items: center;
+				box-sizing: border-box;
+				border: 2px solid white;
+				border-radius: 50%;
+				background: #646464;
+				color: white;
+				font-size: 0.6875rem;
+				font-weight: 700;
+			}
+
+			.time {
+				opacity: 0.7;
+				font-size: 0.75rem;
+			}
+		</style>
+	</head>
+	<body>
+		<ul id="effects"></ul>
+		<script type="module" src="/src/effects/main.ts"></script>
+	</body>
+</html>

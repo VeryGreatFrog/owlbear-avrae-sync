@@ -192,13 +192,45 @@ const getLetters = (name: string) => {
 	return letters.join("").toUpperCase();
 };
 
+// How many rounds are in the units Avrae shows a duration in, and how they are shortened
+const timeUnits: Record<string, { rounds: number; short: string }> = {
+	round: { rounds: 1, short: "" },
+	minute: { rounds: 10, short: "m" },
+	hour: { rounds: 600, short: "h" },
+	day: { rounds: 14_400, short: "d" },
+	week: { rounds: 100_800, short: "w" },
+	month: { rounds: 438_000, short: "mo" },
+	year: { rounds: 5_256_000, short: "y" }
+};
+// Above this, the number gets too wide for an icon
+const maxShownRounds = 99;
+
+/** Read how long an effect lasts, like "[10 rounds]", "[1.5 minutes]" or "[until end of turn]". Without a duration, it lasts forever. */
+const parseDuration = (effect: string) => {
+	// It ends the next time Avrae counts down
+	if (/\[until (?:start|end) of /i.test(effect))
+		return { rounds: 1, timeLeft: "1" };
+
+	const [, amount, unitName = ""] = effect.match(/\[(\d+(?:\.\d+)?) (round|minute|hour|day|week|month|year)s?\]/i) ?? [];
+	const unit = timeUnits[unitName.toLowerCase()];
+	if (amount === undefined || unit === undefined)
+		return { rounds: Infinity };
+	const rounds = Math.round(Number(amount) * unit.rounds);
+	// Round down, to not promise more time than there is
+	return { rounds, timeLeft: rounds <= maxShownRounds ? `${rounds}` : `${Math.floor(Number(amount))}${unit.short}` };
+};
+
 /** One icon or badge on a token */
 export interface EffectMarker {
 	name: string;
+	/** Everything it stands for, as Avrae shows it */
+	effects: string[];
 	/** The path of the icon in the public folder */
 	icon?: string;
 	/** Shown when there is no icon for the effect */
 	letters?: string;
+	/** The number of rounds left, or something like "10m" or "8h" when that is a lot. Not set when Avrae shows no duration. */
+	timeLeft?: string;
 }
 
 // Avrae puts the notes of a combatant after its effects. A longer text is most likely a note, not the name of an effect.
@@ -208,25 +240,33 @@ const maxNameLength = 40;
 /** Get what to show for the effects of a combatant, as they are written in the initiative message */
 export const getEffectMarkers = (effects: string): EffectMarker[] => {
 	// Effects with the same icon or name are only shown once
-	const markers = new Map<string, EffectMarker>();
+	const markers = new Map<string, EffectMarker & { rounds: number }>();
+	const addMarker = (key: string, marker: EffectMarker & { rounds: number }) => {
+		// The icon stays until the last of them ends
+		const known = markers.get(key);
+		if (known === undefined)
+			markers.set(key, marker);
+		else
+			markers.set(key, { ...known, ...marker.rounds > known.rounds ? { rounds: marker.rounds, timeLeft: marker.timeLeft } : {}, effects: [...known.effects, ...marker.effects] });
+	};
+
 	for (const effect of splitEffects(effects)) {
 		// Avrae puts the duration in square brackets
 		const name = effect.replace(/\[[^\]]*(?:\]|$)/g, " ").replace(/\s+/g, " ").trim();
 		if (/^ac \d+$/i.test(name))
 			continue;
 
+		const duration = parseDuration(effect);
 		const icons = findIcons(name);
-		for (const icon of icons) {
-			if (!markers.has(icon))
-				markers.set(icon, { name, icon });
-		}
+		for (const icon of icons)
+			addMarker(icon, { name, effects: [effect], icon, ...duration });
 		if (icons.length > 0)
 			continue;
 
 		const plainName = normalize(name.replace(/\([^)]*(?:\)|$)/g, " ")) || normalize(name);
 		const isName = /\p{L}/u.test(plainName) && plainName.length <= maxNameLength && plainName.split(" ").length <= maxNameWords;
-		if (isName && !markers.has(plainName))
-			markers.set(plainName, { name, letters: getLetters(plainName) });
+		if (isName)
+			addMarker(plainName, { name, effects: [effect], letters: getLetters(plainName), ...duration });
 	}
-	return [...markers.values()];
+	return [...markers.values()].map(({ rounds, ...marker }) => marker);
 };

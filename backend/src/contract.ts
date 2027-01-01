@@ -20,6 +20,8 @@ export interface CombatantData {
 	/** Whether this is most likely a player character, as Avrae does not say so */
 	isPlayer?: boolean;
 	conditions?: string;
+	/** Whether Avrae does not show the effects now, so that how long they last is no longer right */
+	isConditionsOutdated?: boolean;
 	isCurrentTurn?: boolean;
 
 	/** Part of a group which Avrae shows as one line, so everything but the turn is the last known state */
