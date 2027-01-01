@@ -1,16 +1,16 @@
-import { activeOnly, collections } from "../database/database.js";
-import { getDays, getServerChanges } from "../database/growth.js";
-import { getProblems, removeProblem } from "../database/problems.js";
-import { countRooms, countRoomsByGuild, countUses } from "../database/rooms.js";
-import { isBlocked } from "../discord-bot/channels.js";
-import { getReadyClient } from "../discord-bot/readyClient.js";
-import { getUnreadableChannels } from "../discord-bot/unreadable.js";
-import { initAdminSession, requireAdmin } from "./adminSession.js";
+import { getDays, getServerChanges } from "../../database/admin/growth.js";
+import { getProblems, removeProblem } from "../../database/admin/problems.js";
+import { countRooms, countRoomsByGuild, countUses } from "../../database/admin/rooms.js";
+import { activeOnly, collections } from "../../database/database.js";
+import { isBlocked } from "../../discord-bot/channels.js";
+import { getReadyClient } from "../../discord-bot/readyClient.js";
+import { getUnreadableChannels } from "../../discord-bot/unreadable.js";
+import { app } from "../app.js";
+import { getOutages } from "../status.js";
 import { sendToOwner } from "./alerts.js";
-import { app } from "./app.js";
 import { saveGrowth } from "./growth.js";
 import { getOpenRooms } from "./reports.js";
-import { getOutages } from "./status.js";
+import { initAdminSession, requireAdmin } from "./session.js";
 const startedAt = Date.now();
 /** What is in the database, or nothing when it can't be reached */
 const readDatabase = async () => {

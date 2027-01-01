@@ -1,6 +1,6 @@
 import { MessageFlags } from "discord.js";
-import { collections } from "../database/database.js";
-import { buildMessage } from "./mapMessages.js";
+import { collections } from "../../database/database.js";
+import { buildMessage } from "./messages.js";
 // Two GMs can have the same room open, and both send a picture for the same turn
 const minIntervalMs = 3000;
 /** When a picture was last accepted, by channel ID */

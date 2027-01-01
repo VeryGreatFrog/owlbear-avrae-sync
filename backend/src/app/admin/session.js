@@ -1,12 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
-import { getOwnerId } from "../discord-bot/owner.js";
-import { getReadyClient } from "../discord-bot/readyClient.js";
-import { isRecord } from "../helper.js";
-import { app } from "./app.js";
+import { getOwnerId } from "../../discord-bot/owner.js";
+import { getReadyClient } from "../../discord-bot/readyClient.js";
+import { dayMs, isRecord } from "../../helper.js";
+import { app } from "../app.js";
 const discordApi = "https://discord.com/api/v10";
 const discordTimeoutMs = 10_000;
-const sessionMs = 30 * 24 * 60 * 60 * 1000;
+const sessionMs = 30 * dayMs;
 const cookieName = "initiative-leap-admin";
 const cookiePath = "/api/admin";
 const getSecret = () => process.env.DISCORD_CLIENT_SECRET ?? "";

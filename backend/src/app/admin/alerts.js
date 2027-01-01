@@ -1,8 +1,8 @@
-import { onNewProblems } from "../database/problems.js";
-import { getOwnerId } from "../discord-bot/owner.js";
-import { getReadyClient } from "../discord-bot/readyClient.js";
-import { createQueue } from "../helper.js";
-import { getOutages, onStatusChange } from "./status.js";
+import { onNewProblems } from "../../database/admin/problems.js";
+import { getOwnerId } from "../../discord-bot/owner.js";
+import { getReadyClient } from "../../discord-bot/readyClient.js";
+import { createQueue } from "../../helper.js";
+import { getOutages, onStatusChange } from "../status.js";
 // Problems often come together, so wait a moment for the others
 const gatherMs = 30_000;
 // A bad day should not fill the chat

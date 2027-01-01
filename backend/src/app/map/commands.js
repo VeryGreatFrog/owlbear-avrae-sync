@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { MessageFlags } from "discord.js";
-import { getActiveTurn } from "../database/combats.js";
-import { getModes } from "../database/mapLinks.js";
-import { describeFailure, describeLinks, describeTurn, findObstacle } from "./mapMessages.js";
-import { isTooSoon, replaceNotice } from "./mapPosts.js";
-import { getTabs } from "./mapTabs.js";
+import { getActiveTurn } from "../../database/combats.js";
+import { getModes } from "../../database/mapLinks.js";
+import { describeFailure, describeLinks, describeTurn, findObstacle } from "./messages.js";
+import { isTooSoon, replaceNotice } from "./posts.js";
+import { getTabs } from "./tabs.js";
 // How long a tab gets to draw the map when someone asks for it
 const requestTimeoutMs = 20_000;
 // The channels in which someone is waiting for a picture

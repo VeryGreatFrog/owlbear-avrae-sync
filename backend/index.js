@@ -1,19 +1,21 @@
+/* eslint-disable perfectionist/sort-imports -- The first one also has to catch what goes wrong while the others load */
+import "./src/processErrors.js";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import dotenv from "dotenv";
 import express from "express";
-import { initAdmin } from "./src/app/admin.js";
-import { initAlerts } from "./src/app/alerts.js";
+import { initAlerts } from "./src/app/admin/alerts.js";
+import { initGrowth } from "./src/app/admin/growth.js";
+import { initAdmin } from "./src/app/admin/overview.js";
 import { app } from "./src/app/app.js";
 import { initBot } from "./src/app/bot.js";
-import { initGrowth } from "./src/app/growth.js";
 import { initInitiative } from "./src/app/initiative.js";
-import { initMapPictures } from "./src/app/mapPictures.js";
+import { initMapPictures } from "./src/app/map/pictures.js";
 import { handleError, requireDatabase } from "./src/app/middleware.js";
 import { initSocket } from "./src/app/socket.js";
+import { watchLog } from "./src/database/admin/problems.js";
 import { startDatabase } from "./src/database/database.js";
-import { watchLog } from "./src/database/problems.js";
 import client from "./src/discord-bot/client.js";
 import { login } from "./src/discord-bot/connection.js";
 import "./src/discord-bot/deploy-commands.js";

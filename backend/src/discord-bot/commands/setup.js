@@ -1,9 +1,8 @@
 import { InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
-import { describeMissing } from "../permissions.js";
-import { buildStartAlias } from "../startAlias.js";
+import { buildStartAlias } from "../../avrae/startAlias.js";
+import { describeMissing, toCodeBlock } from "../formatting.js";
 // The bot looks messages up after a change, so seeing the channel is not enough
 const botPermissions = { "View Channel": PermissionFlagsBits.ViewChannel, "Read Message History": PermissionFlagsBits.ReadMessageHistory };
-const toCodeBlock = (text) => `\`\`\`\n${text}\n\`\`\``;
 export default {
     data: new SlashCommandBuilder()
         .setName("setup")

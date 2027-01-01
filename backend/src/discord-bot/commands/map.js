@@ -1,7 +1,7 @@
 import { InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
-import { showMap } from "../../app/mapCommands.js";
+import { showMap } from "../../app/map/commands.js";
 import { codeMinutes, createCode, removeLinks } from "../../database/mapLinks.js";
-import { describeMissing } from "../permissions.js";
+import { describeMissing, toCodeBlock } from "../formatting.js";
 const getMissing = (permissions, isThread) => describeMissing({
     "View Channel": PermissionFlagsBits.ViewChannel,
     ...isThread
@@ -20,7 +20,7 @@ const link = (interaction) => {
         return `❌ I am missing ${missingForBot} here. Add that in the channel's settings and try again.`;
     return [
         "Enter this code under **Map in Discord** in Initiative Leap, with this channel selected there:",
-        `\`\`\`\n${createCode(interaction.channelId, interaction.user.id)}\n\`\`\``,
+        toCodeBlock(createCode(interaction.channelId, interaction.user.id)),
         `It works once, for ${codeMinutes} minutes. Don't share it, as it lets someone post pictures here through me.`
     ].join("\n");
 };

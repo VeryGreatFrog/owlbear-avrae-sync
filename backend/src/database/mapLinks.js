@@ -1,4 +1,5 @@
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
+import { hash } from "../helper.js";
 import { collections } from "./database.js";
 // Without characters which look alike
 const codeCharacters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -6,7 +7,6 @@ const codeLength = 8;
 export const codeMinutes = 10;
 // Codes are short-lived, so they do not have to survive a restart
 const codes = new Map();
-const hash = (token) => createHash("sha256").update(token).digest("hex");
 /** Make a code which links one browser to this channel, once */
 export const createCode = (channelId, userId) => {
     for (const [code, { userId: owner, expiresAt }] of codes) {

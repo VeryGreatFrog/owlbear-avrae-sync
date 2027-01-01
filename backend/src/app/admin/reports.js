@@ -1,6 +1,6 @@
-import { addProblem } from "../database/problems.js";
-import { hashRoom, isFeature, saveRoom, saveUse, touchRooms } from "../database/rooms.js";
-import { createQueue, isRecord } from "../helper.js";
+import { addProblem } from "../../database/admin/problems.js";
+import { isFeature, saveRoom, saveUse, touchRooms } from "../../database/admin/rooms.js";
+import { createQueue, hash, isRecord } from "../../helper.js";
 // Only the last time counts, so there is no need to save it more often
 const useIntervalMs = 60 * 60 * 1000;
 const maxProblemsPerTab = 10;
@@ -22,7 +22,7 @@ export const trackReports = (socket) => {
         const { roomId, guildId, channelId } = isRecord(data) ? data : {};
         if (typeof roomId !== "string" || !/^[\w-]{1,64}$/.test(roomId) || !isDiscordId(guildId) || !isDiscordId(channelId))
             return;
-        const roomHash = hashRoom(roomId);
+        const roomHash = hash(roomId);
         const report = [roomHash, guildId, channelId].join(" ");
         // A tab stays in the same room
         if (report === lastReport || (openRooms.get(socket.id) ?? roomHash) !== roomHash)

@@ -1,10 +1,9 @@
-import { createHash } from "node:crypto";
-import { collections } from "./database.js";
+/* Counts the Owlbear rooms with the extension. Owlbear does not tell who installed it, so only rooms which were opened are known. */
+import { dayMs } from "../../helper.js";
+import { collections } from "../database.js";
 // As an object, so that the type check notices when one is missing
 const features = { map: true, movement: true, placeTokens: true, deleteDead: true, copyTargets: true, nameLinks: true, showTurn: true };
 export const isFeature = (value) => typeof value === "string" && Object.hasOwn(features, value);
-const dayMs = 24 * 60 * 60 * 1000;
-export const hashRoom = (roomId) => createHash("sha256").update(roomId).digest("hex");
 export const saveRoom = async (roomHash, guildId, channelId) => {
     const now = new Date();
     await collections.rooms?.updateOne({ roomHash }, { $set: { guildId, channelId, lastSeenAt: now }, $setOnInsert: { firstSeenAt: now } }, { upsert: true });
@@ -17,7 +16,8 @@ export const touchRooms = async (roomHashes) => {
 export const saveUse = async (roomHash, feature) => {
     await collections.rooms?.updateOne({ roomHash }, { $set: { [`usedAt.${feature}`]: new Date() } });
 };
-const seenInDays = (days) => ({ lastSeenAt: { $gte: new Date(Date.now() - days * dayMs) } });
+const getDaysAgo = (days) => new Date(Date.now() - days * dayMs);
+const seenInDays = (days) => ({ lastSeenAt: { $gte: getDaysAgo(days) } });
 /** How many rooms were open lately */
 export const countRooms = async () => {
     const count = async (filter) => await collections.rooms?.countDocuments(filter) ?? 0;
@@ -32,7 +32,7 @@ export const countRooms = async () => {
 };
 /** In how many rooms each feature was used in the last 30 days */
 export const countUses = async () => {
-    const since = new Date(Date.now() - 30 * dayMs);
+    const since = getDaysAgo(30);
     const counts = await Promise.all(Object.keys(features).map(async (feature) => [feature, await collections.rooms?.countDocuments({ [`usedAt.${feature}`]: { $gte: since } }) ?? 0]));
     return Object.fromEntries(counts);
 };

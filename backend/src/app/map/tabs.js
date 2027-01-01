@@ -1,6 +1,6 @@
-import { collections } from "../database/database.js";
-import { isLinked, saveTab } from "../database/mapLinks.js";
-import { createQueue, isRecord } from "../helper.js";
+import { collections } from "../../database/database.js";
+import { isLinked, saveTab } from "../../database/mapLinks.js";
+import { createQueue, isRecord } from "../../helper.js";
 const isMapMode = (value) => value === "automatic" || value === "request" || value === "off";
 // The open Owlbear tabs which can draw the map, by channel ID. The one which was opened last comes last.
 const tabs = new Map();

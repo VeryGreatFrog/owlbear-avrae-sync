@@ -1,5 +1,5 @@
 import { escapeMarkdown, MediaGalleryBuilder, MessageFlags, TextDisplayBuilder } from "discord.js";
-import { getRoomUrl } from "../database/mapLinks.js";
+import { getRoomUrl } from "../../database/mapLinks.js";
 // How many tokens are listed with their distance, and how long that list can be
 const maxDistances = 10;
 const maxDistancesLength = 1200;

@@ -1,9 +1,8 @@
 import { Events } from "discord.js";
+import { avraeId, endedText, isEnded, isInitiative } from "../../avrae/message.js";
 import { endInit, updateInit } from "../../database/combats.js";
 import { trackedMessageCache } from "../../database/database.js";
-import { isEnded, isInitiative } from "../../database/initiative.js";
-import { avraeId } from "../avrae.js";
-import { endedText, getNames, startTracking } from "../catchUp.js";
+import { getNames, startTracking } from "../tracking.js";
 import { clearUnreadable, looksUnreadable, queueUnreadable } from "../unreadable.js";
 /** Follow a combat from its first message which can be read until it ends */
 const handleAvraeMessage = async (message) => {

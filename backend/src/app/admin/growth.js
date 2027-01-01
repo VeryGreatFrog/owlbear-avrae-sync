@@ -1,10 +1,10 @@
 import { Events } from "discord.js";
-import { saveDay, saveServers } from "../database/growth.js";
-import { touchRooms } from "../database/rooms.js";
-import { getReadyClient } from "../discord-bot/readyClient.js";
-import { createQueue } from "../helper.js";
+import { saveDay, saveServers } from "../../database/admin/growth.js";
+import { touchRooms } from "../../database/admin/rooms.js";
+import { getReadyClient } from "../../discord-bot/readyClient.js";
+import { createQueue } from "../../helper.js";
+import { getOutages, onStatusChange } from "../status.js";
 import { getOpenRooms } from "./reports.js";
-import { getOutages, onStatusChange } from "./status.js";
 const intervalMs = 10 * 60_000;
 // Two at the same time would both add a new server
 const queue = createQueue();

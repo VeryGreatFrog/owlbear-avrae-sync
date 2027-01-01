@@ -1,90 +1,8 @@
-/*
- * Reads the initiative message of Avrae. Avrae leaves things out of it in three ways, see get_summary in
- * https://github.com/avrae/avrae/blob/nightly/cogs5e/initiative/combat.py and group.py:
- * - A group with more than 7 members is always one line, "12: Goblins (8 combatants)".
- * - When the message would be longer than 2000 characters, the AC, effects and notes of everyone are left out.
- * - When it is still too long after that, Discord refuses the edit and the message stays as it was.
- * What is left out is filled in with what earlier versions of the message said.
- */
+import { parseInitiative } from "./message.js";
 // The most characters Discord allows in a message
 const maxLength = 2000;
 // From this length on, a few more combatants could make the shortened message too long as well
 const nearlyFullLength = 1900;
-/**
- * The first line is "Current initiative: 12 (round 1)", or starts with the name of the combat when it has one.
- * The line of "=" below it is as long as that first line. A name can have anything in it, also more "=" signs.
- */
-const initiativePattern = /^```md\n[\s\S]*?: -?\d+ \(round (-?\d+)\)\n=+\n([\s\S]*)$/;
-/** Whether this is the message Avrae shows a combat in, and not something else it posted */
-export const isInitiative = (content) => content.startsWith("```Awaiting combatants...```") || initiativePattern.test(content);
-/** Avrae adds this line at "!init end", before it unpins the message */
-export const isEnded = (content) => content.trimEnd().endsWith("```-----COMBAT ENDED-----```");
-/** Read what is between the < and >: "4/10 HP", "4/10 HP, 5 temp", "None" or a status like "Healthy" */
-const parseHealth = (health) => {
-    if (!health.includes("HP"))
-        return { hpStatus: health.includes("None") ? "None" : health };
-    const [current = "", temp = ""] = health.replace("HP", "").replace("temp", "").split(",");
-    const [hp = "", maxHp = ""] = current.split("/");
-    return {
-        hp: Number.parseInt(hp) || 0,
-        maxHp: Number.parseInt(maxHp) || 0,
-        thp: health.includes("temp") ? Number.parseInt(temp) : undefined
-    };
-};
-const parseCombatant = (combatant) => {
-    const name = combatant.match(/^#*\s*(?:-?\d+:\s*)?([^\s<]+(?:\s[^\s<]+)*)/)?.[1]?.replace("- ", "") ?? "";
-    const ac = combatant.match(/AC\s+(\d+)/)?.[1];
-    // Effects can have brackets in their own name, so read up to the last one
-    const effects = combatant.match(/<[^<>]+>\s*\((.*)\)/)?.[1]?.replace(/^AC\s+\d+(?:,\s*|$)/, "");
-    return {
-        name,
-        ...parseHealth(combatant.match(/<([^<>]+)>/)?.[1] ?? ""),
-        ac: ac === undefined ? undefined : Number.parseInt(ac),
-        conditions: effects ? effects.toLowerCase() : undefined,
-        notes: combatant.match(/<[^<>]+>\s*(\(.*)/)?.[1]
-    };
-};
-/** Read what is literally in the message */
-const parseList = (list) => {
-    const combatants = [];
-    let group;
-    for (const line of list.split("\n")) {
-        const text = line.trim();
-        const isCurrentTurn = text.startsWith("#");
-        const initiativeMatch = text.match(/^(?:# *)?(-?\d+):/)?.[1];
-        const initiative = initiativeMatch === undefined ? undefined : Number.parseInt(initiativeMatch);
-        // All real combatants include <4/10> or <Healthy> or <None>. Names of group do not have it. It is possible to name a group with a < in it but that aside for now.
-        if (!text.includes("<")) {
-            const header = text.match(/^(?:# *)?-?\d+: (.+)$/)?.[1];
-            if (header === undefined)
-                continue;
-            const [, name, size] = header.match(/^(.+) \((\d+) combatants\)$/) ?? [];
-            if (name !== undefined && size !== undefined) {
-                group = undefined;
-                combatants.push({
-                    name,
-                    initiative,
-                    groupSize: Number.parseInt(size),
-                    isCurrentTurn: isCurrentTurn || undefined
-                });
-            }
-            else {
-                group = { name: header, initiative, isCurrentTurn };
-            }
-            continue;
-        }
-        // The members of a group are the only lines which start with a dash instead of an initiative
-        if (!text.startsWith("- "))
-            group = undefined;
-        combatants.push({
-            ...parseCombatant(text),
-            initiative: initiative ?? group?.initiative,
-            group: group?.name,
-            isCurrentTurn: isCurrentTurn || group?.isCurrentTurn || undefined
-        });
-    }
-    return combatants;
-};
 /** Whether the notes were left out, instead of nobody having any */
 const areNotesHidden = (content, combatants, known) => {
     if (combatants.length === 0 || combatants.some(combatant => combatant.notes !== undefined))
@@ -113,10 +31,7 @@ const dropExpired = (conditions, elapsedRounds) => {
 };
 /** Read a message, and fill in what Avrae left out of it with the state before it */
 export const readInitiative = (content, previous) => {
-    const [, roundText = "0", list = ""] = content.match(initiativePattern) ?? [];
-    // The last line also has the end of the code block
-    const listed = parseList(list.replace(/```$/, ""));
-    const round = Math.max(0, Number.parseInt(roundText));
+    const { round, listed } = parseInitiative(content);
     const before = previous?.combatants ?? [];
     const known = new Map(before.filter(combatant => combatant.groupSize === undefined).map(combatant => [combatant.name, combatant]));
     const listedNames = new Set(listed.map(combatant => combatant.name));
@@ -133,33 +48,18 @@ export const readInitiative = (content, previous) => {
     const notesHidden = areNotesHidden(content, listed.filter(combatant => combatant.groupSize === undefined), known);
     // Combatants which are no longer listed either left the combat, or are in a group which is now one line
     const collapsedNames = new Set(listed.filter(combatant => combatant.groupSize !== undefined).map(combatant => combatant.name));
-    const missing = [
-        ...known.values()
-    ].filter(({ name }) => !listedNames.has(name));
+    const missing = [...known.values()].filter(({ name }) => !listedNames.has(name));
     const unplaced = missing.filter(({ group }) => group === undefined || !collapsedNames.has(group));
     const combatants = listed.flatMap((combatant) => {
-        if (combatant.groupSize === undefined) {
-            return [
-                notesHidden
-                    ? withLastNotes(combatant)
-                    : { ...combatant, notesRound: round }
-            ];
-        }
+        if (combatant.groupSize === undefined)
+            return notesHidden ? withLastNotes(combatant) : { ...combatant, notesRound: round };
         const { name, groupSize, isCurrentTurn } = combatant;
         const sizeBefore = before.find(other => other.name === name && other.groupSize !== undefined)?.groupSize
             ?? before.filter(other => other.group === name).length;
         // Someone who disappeared while the group grew was most likely moved into it
         const joined = unplaced.splice(0, Math.max(0, groupSize - sizeBefore));
-        const members = [
-            ...missing.filter(({ group }) => group === name),
-            ...joined
-        ]
-            .map(member => withLastNotes({
-            ...member,
-            group: name,
-            isHidden: true,
-            isCurrentTurn
-        }));
+        const members = [...missing.filter(({ group }) => group === name), ...joined]
+            .map(member => withLastNotes({ ...member, group: name, isHidden: true, isCurrentTurn }));
         return [combatant, ...members];
     });
     return {

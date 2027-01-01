@@ -1,7 +1,7 @@
 import { broadcastInit, getIO } from "../app/socket.js";
-import { createQueue } from "../helper.js";
+import { readInitiative, toResponse, updateDead } from "../avrae/initiative.js";
+import { createQueue, isNewer } from "../helper.js";
 import { activeOnly, collections, trackedMessageCache } from "./database.js";
-import { readInitiative, toResponse, updateDead } from "./initiative.js";
 // Changes build on the state before them, so they have to run one at a time
 const queueChange = createQueue();
 const enqueue = async (change) => queueChange(async () => {
@@ -28,7 +28,7 @@ export const insertInit = async (init) => enqueue(async () => {
     const { channelId, messageId, content } = init;
     const known = await collections.activeInits?.find({ channelId }).toArray() ?? [];
     // A channel has one combat at a time, so an older message, or one which already ended, is not the current one
-    if (known.some(other => BigInt(other.messageId) > BigInt(messageId) || (other.messageId === messageId && other.endedAt !== undefined)))
+    if (known.some(other => isNewer(other.messageId, messageId) || (other.messageId === messageId && other.endedAt !== undefined)))
         return;
     // Avrae moves a running combat to a new message when the initiative is rerolled
     const previous = known.find(({ endedAt }) => endedAt === undefined);
@@ -67,7 +67,7 @@ export const updateInit = async (messageId, content) => enqueue(async () => {
  */
 export const endInit = async (channelId, saidInId) => enqueue(async () => {
     const current = await collections.activeInits?.findOne({ channelId, ...activeOnly });
-    if (!current || BigInt(current.messageId) > BigInt(saidInId))
+    if (!current || isNewer(current.messageId, saidInId))
         return;
     await collections.activeInits?.updateMany({ messageId: current.messageId }, { $set: { endedAt: Date.now(), content: "" }, $unset: { state: "" } });
     trackedMessageCache.delete(current.messageId);

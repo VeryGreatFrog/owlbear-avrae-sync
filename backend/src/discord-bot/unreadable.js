@@ -1,5 +1,11 @@
 import { getIO } from "../app/socket.js";
 import { collections } from "../database/database.js";
+/*
+ * Notices combats which were started without the alias in avrae/startAlias.ts. The bot gets their message without its text,
+ * so the only sign is that Avrae pinned a message which looks empty. Without that pin nothing is reported, but combats
+ * which the bot can read do not need one.
+ */
+import { isNewer } from "../helper.js";
 // The message of every combat is empty at first, also after a reroll, so give Avrae time to fill it in
 const checkDelayMs = 5000;
 // Avrae edits the message at every change, so after this long the combat is most likely over
@@ -31,7 +37,7 @@ const check = async (message, channelName) => {
         return;
     // A combat which the bot can read, or which ended, says more than an older message
     const inits = await collections.activeInits?.find({ channelId }).toArray() ?? [];
-    if (inits.some(({ messageId, endedAt }) => BigInt(messageId) > BigInt(id) || (messageId === id && endedAt !== undefined)))
+    if (inits.some(({ messageId, endedAt }) => isNewer(messageId, id) || (messageId === id && endedAt !== undefined)))
         return;
     const isKnown = unreadable.get(channelId)?.messageId === id;
     unreadable.set(channelId, { guildId, channelName, messageId: id, editedAt: getEditedAt(latest) });

@@ -1,4 +1,6 @@
-import { collections } from "./database.js";
+/* Remembers how many servers and rooms there were on each day, and when servers added or removed the bot */
+import { dayMs } from "../../helper.js";
+import { collections } from "../database.js";
 const shownDays = 90;
 const shownChanges = 20;
 const getToday = () => {
@@ -27,7 +29,7 @@ export const saveServers = async (guilds) => {
 };
 /** The last days which were saved, with the oldest first */
 export const getDays = async () => {
-    const since = new Date(getToday().getTime() - (shownDays - 1) * 24 * 60 * 60 * 1000);
+    const since = new Date(getToday().getTime() - (shownDays - 1) * dayMs);
     const days = await collections.days?.find({ day: { $gte: since } }, { sort: { day: 1 } }).toArray() ?? [];
     return days.map(({ day, servers, rooms }) => ({ day: day.getTime(), servers, rooms }));
 };

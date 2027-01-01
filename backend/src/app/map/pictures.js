@@ -2,16 +2,16 @@ import { Buffer } from "node:buffer";
 import { DiscordAPIError, MessageFlags, RESTJSONErrorCodes } from "discord.js";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
-import { getActiveTurn, onTurn } from "../database/combats.js";
-import { collections } from "../database/database.js";
-import { getModes, isLinked, redeemCode, removeLink } from "../database/mapLinks.js";
-import { createQueue, isRecord } from "../helper.js";
-import { app } from "./app.js";
-import { requests } from "./mapCommands.js";
-import { buildMessage, describeDistances, describeLinks, describeTurn, noTab } from "./mapMessages.js";
-import { fetchChannel, isTooSoon, lastPictures, postPictures, replaceNotice, replacePicture } from "./mapPosts.js";
-import { getTabs } from "./mapTabs.js";
-import { readUpload } from "./mapUpload.js";
+import { getActiveTurn, onTurn } from "../../database/combats.js";
+import { collections } from "../../database/database.js";
+import { getModes, isLinked, redeemCode, removeLink } from "../../database/mapLinks.js";
+import { createQueue, isRecord } from "../../helper.js";
+import { app } from "../app.js";
+import { requests } from "./commands.js";
+import { buildMessage, describeDistances, describeLinks, describeTurn, noTab } from "./messages.js";
+import { fetchChannel, isTooSoon, lastPictures, postPictures, replaceNotice, replacePicture } from "./posts.js";
+import { getTabs } from "./tabs.js";
+import { readUpload } from "./upload.js";
 // Discord allows 20 MB, but a picture which loads on a phone is much smaller
 const maxUploadSize = "12mb";
 // How long to wait for the picture of a turn before saying that no tab is open. A tab needs a moment to connect again.

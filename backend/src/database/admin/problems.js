@@ -1,7 +1,8 @@
-import { createHash } from "node:crypto";
 import { inspect } from "node:util";
-import { getOutages, onStatusChange } from "../app/status.js";
-import { collections } from "./database.js";
+import { getOutages, onStatusChange } from "../../app/status.js";
+/* Keeps what went wrong for the admin page, so that it can also be found after a restart */
+import { hash } from "../../helper.js";
+import { collections } from "../database.js";
 const saveDelayMs = 2000;
 const maxMessageLength = 500;
 const maxDetailLength = 4000;
@@ -12,8 +13,15 @@ const maxShown = 100;
 const pending = new Map();
 let saveTimer;
 // Problems which only differ in their numbers, like the ID of a channel, are the same one
-const getKey = (source, message) => createHash("sha256").update(`${source} ${message.replace(/\d+/g, "#")}`).digest("hex").slice(0, 32);
+const getKey = (source, message) => hash(`${source} ${message.replace(/\d+/g, "#")}`).slice(0, 32);
 const merge = (older, newer) => older ? { ...newer, count: older.count + newer.count, firstAt: older.firstAt } : newer;
+/** Put problems from before together with what happened since then */
+const addOlder = (problems, older) => {
+    for (const problem of older) {
+        const newer = problems.get(problem.key);
+        problems.set(problem.key, newer ? merge(problem, newer) : problem);
+    }
+};
 const listeners = [];
 /** Run something when problems are saved which were not known yet */
 export const onNewProblems = (listener) => {
@@ -39,7 +47,7 @@ const save = async () => {
     }
     catch {
         // Reporting this would add another problem which can't be saved. They are saved with the next one, or after the outage.
-        problems.forEach(problem => pending.set(problem.key, pending.has(problem.key) ? merge(problem, pending.get(problem.key)) : problem));
+        addOlder(pending, problems);
     }
 };
 /** Remember that something went wrong */
@@ -76,8 +84,7 @@ export const getProblems = async () => {
     const problems = new Map(pending);
     if (canSave()) {
         const saved = await collections.problems?.find({}, { projection: { _id: 0 }, sort: { lastAt: -1 }, limit: maxShown }).toArray().catch(() => []) ?? [];
-        for (const problem of saved)
-            problems.set(problem.key, problems.has(problem.key) ? merge(problem, problems.get(problem.key)) : problem);
+        addOlder(problems, saved);
     }
     return [...problems.values()]
         .sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime())
