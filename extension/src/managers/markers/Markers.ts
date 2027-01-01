@@ -1,4 +1,4 @@
-import type { Item } from "@owlbear-rodeo/sdk";
+import type { Item, Metadata } from "@owlbear-rodeo/sdk";
 import { getPluginId, isPlainObject } from "../../helper";
 
 // Everything which is drawn on tokens has this in its metadata, also in rooms from before
@@ -17,14 +17,21 @@ export interface ShownEffect {
 	letters?: string;
 }
 
-/** The metadata for something which is drawn on a token */
-export const createMarker = (kind: MarkerKind, extra: { deadCombatant?: string; effect?: ShownEffect } = {}) => ({ [markerKey]: { [kind]: true, ...extra } });
+/**
+ * The metadata for something which is drawn on a token. Nothing in it can be `undefined`, not even deeper down:
+ * Owlbear then puts the marker back in its old place when the token is moved. Going through JSON leaves those out.
+ */
+export const createMarker = (kind: MarkerKind, extra: { deadCombatant?: string; effect?: ShownEffect } = {}): Metadata =>
+	JSON.parse(JSON.stringify({ [markerKey]: { [kind]: true, ...extra } })) as Metadata;
 
 /** What an item shows on a token, or nothing when this extension did not draw it */
 export const getMarker = (item: Item) => {
 	const marker = item.metadata[markerKey];
 	return isPlainObject(marker) ? marker : undefined;
 };
+
+/** The metadata of a marker with something added to it */
+export const addToMarker = (item: Item, extra: Record<string, unknown>) => ({ ...item.metadata, [markerKey]: { ...getMarker(item), ...extra } });
 
 export const isMarker = (item: Item) => getMarker(item) !== undefined;
 

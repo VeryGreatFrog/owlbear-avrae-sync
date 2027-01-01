@@ -3,21 +3,45 @@ import type { Image } from "@owlbear-rodeo/sdk";
 import type { TokenImage } from "./TokenImages";
 import OBR, { buildImage, isImage } from "@owlbear-rodeo/sdk";
 import { computed, reactive, watch } from "vue";
-import { isPlayerGM } from "../../helper";
+import { getPluginId, isPlayerGM } from "../../helper";
 import tokenManager from "../combat/TokenManager";
 import { getImageCorners } from "../map/MapCanvas";
 import { getBox } from "../map/MapOutlines";
 import { isMarker } from "../markers/Markers";
+import { noteUse } from "../Uses";
 import { findFreeSpots } from "./FreeSpots";
 import { missingNames } from "./MissingTokens";
 import nameLinks from "./NameLinks";
 import tokenImages, { getKind } from "./TokenImages";
 import { countCells, isCharacterToken } from "./Tokens";
 
+const getHidingKey = () => getPluginId(`hidesNewCreatures/${OBR.room.id}`);
+
+const readHiding = () => {
+	try {
+		return localStorage.getItem(getHidingKey()) !== "false";
+	}
+	catch {
+		return true;
+	}
+};
+
 const placing = reactive({
 	isBusy: false,
+	/** Whether new creatures are hidden from players, which is on until the GM turns it off */
+	hidesCreatures: true,
 	/** The tokens which were placed last, by item ID */
-	lastIds: [] as string[]
+	lastIds: [] as string[],
+
+	setHiding(isOn: boolean) {
+		this.hidesCreatures = isOn;
+		try {
+			localStorage.setItem(getHidingKey(), String(isOn));
+		}
+		catch {
+			// Some browsers block this inside Owlbear. The choice then works until the room is closed.
+		}
+	}
 });
 
 export default placing;
@@ -75,7 +99,8 @@ const placeTokens = async (kinds: string[]) => {
 		// With a link, a token only matches by the name in that link
 		const label = nameLinks.links[name] ?? name;
 		// Where a creature is can give away an ambush, so the GM decides when players see it
-		return spot && image ? [buildToken(label, image, isPlayer(name), spot, dpi)] : [];
+		const isVisible = isPlayer(name) || !placing.hidesCreatures;
+		return spot && image ? [buildToken(label, image, isVisible, spot, dpi)] : [];
 	});
 	if (tokens.length === 0) {
 		await OBR.notification.show(names.length === 0 ? "Everyone already has a token." : "There is no free space near your view.", "INFO");
@@ -83,6 +108,7 @@ const placeTokens = async (kinds: string[]) => {
 	}
 	await OBR.scene.items.addItems(tokens);
 	placing.lastIds = tokens.map(({ id }) => id);
+	noteUse("placeTokens");
 	const hidden = tokens.filter(({ visible }) => !visible).length;
 	const left = names.length - tokens.length;
 	await OBR.notification.show([
@@ -133,6 +159,7 @@ export const undoPlacing = async () => run(removePlacedTokens, "Could not remove
 
 export const initTokenPlacing = () => {
 	tokenImages.init();
+	placing.hidesCreatures = readHiding();
 	// Once the fight goes on, the tokens are in use and should not disappear with one click
 	const getTurn = () => {
 		const { currentCombatants, round } = tokenManager;

@@ -8,6 +8,7 @@ import { reactive, watch } from "vue";
 import { createQueue, getPluginId, isPlayerGM } from "../../helper";
 import room from "../ChannelConnection";
 import { isDead } from "../markers/HealthMarkers";
+import { findLeftBehind } from "../markers/MarkerPlaces";
 import { getDeadCombatant, getMarker, isMarker } from "../markers/Markers";
 import { clearMarkers, hasChanged, updateMarkers } from "../markers/TokenMarkers";
 import nameLinks, { normalizeName } from "../tokens/NameLinks";
@@ -37,6 +38,9 @@ let knownSizes = new Map<string, string>();
 
 // Everything which determines how large a token is on the map
 const getSizeKey = ({ scale, image, grid }: Image) => [scale.x, scale.y, image.width, image.height, grid.dpi].join();
+
+// Markers which were left behind by their token, and are already being drawn again
+let knownLeftBehind = new Set<string>();
 
 // Tokens which missed an update because someone had them selected
 const skippedTokenIds = new Set<string>();
@@ -363,6 +367,15 @@ const tokenManager = reactive({
 		this.tokenNames = names;
 		this.tokenLabels = labels;
 		this.redrawTokens(changed.map(item => item.id));
+		this.redrawLeftBehind(items);
+	},
+	/** Redraw the tokens which were moved without everything that is drawn on them. Once per marker, in case that does not help. */
+	redrawLeftBehind(items: Item[]) {
+		if (!drawer.isActive)
+			return;
+		const leftBehind = [...findLeftBehind(items)];
+		this.redrawTokens(leftBehind.filter(([, markerIds]) => markerIds.some(id => !knownLeftBehind.has(id))).map(([id]) => id));
+		knownLeftBehind = new Set(leftBehind.flatMap(([, markerIds]) => markerIds));
 	},
 	async init() {
 		await nameLinks.init();

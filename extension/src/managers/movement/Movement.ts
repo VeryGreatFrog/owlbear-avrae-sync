@@ -15,6 +15,7 @@ import { MapUnavailableError } from "../map/MapScene";
 import { createSightCheck } from "../map/PlayerSight";
 import nameLinks from "../tokens/NameLinks";
 import { getDisplayName, isCharacterToken } from "../tokens/Tokens";
+import { noteUse } from "../Uses";
 import { measurePath } from "./Distances";
 import { drawPaths } from "./MovementLines";
 import { createPathsMetadata, createUndoMetadata, noPaths, parsePaths, updatePaths } from "./MovementPaths";
@@ -144,6 +145,8 @@ const update = async () => {
 		return;
 	}
 	const { shown, undoable } = await readOwnMoves();
+	if (shown.length > 0)
+		noteUse("movement");
 	const undoableIds = undoable.map(({ token }) => token.id);
 	const measured = await Promise.all(shown.map(async ({ token, path }) => ({ token, measuredPath: await measurePath(token, path) })));
 	movement.undoable = measured.filter(({ token }) => undoableIds.includes(token.id)).map(({ token, measuredPath: { distances, total } }) => ({

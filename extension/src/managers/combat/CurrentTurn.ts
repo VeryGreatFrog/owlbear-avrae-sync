@@ -5,6 +5,7 @@ import { getPluginId, isPlayerGM } from "../../helper";
 import { roundedRect } from "../markers/MarkerShapes";
 import nameLinks from "../tokens/NameLinks";
 import { getTokenSize, isCharacterToken } from "../tokens/Tokens";
+import { noteUse } from "../Uses";
 import tokenManager from "./TokenManager";
 
 const highlightKey = getPluginId("highlight");
@@ -117,6 +118,7 @@ const showTokens = async (shownNames: string[], allNames: string[]) => {
 		highlightTokens(tokens, sceneDpi),
 		moveViewTo(tokens, sceneDpi)
 	]);
+	noteUse("showTurn");
 	return true;
 };
 

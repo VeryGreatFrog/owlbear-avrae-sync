@@ -40,8 +40,10 @@ Nothing is sent back to Avrae.
 | `contract.ts` | The types of everything the backend and the extension send each other |
 | `app/` | The web server: routes, the socket and everything for the map in Discord (`map*.ts`) |
 | `app/admin.ts` | The data of the admin page. How to sign in is only in `app/adminSession.ts`. |
-| `app/reports.ts` | What open extensions tell about their room and what failed in it |
+| `app/reports.ts` | What open extensions tell about their room, what is used in it and what failed |
+| `app/alerts.ts` | Sends the owner of the bot a direct message about new problems and long outages |
 | `app/status.ts` | Whether the database and Discord can be reached |
+| `database/growth.ts` | The numbers of each day, and which servers added or removed the bot |
 | `database/problems.ts` | Remembers every error and warning that is logged |
 | `database/` | Reading and saving combats, and the links for the map |
 | `discord-bot/` | The bot: logging in, catching up and registering commands |
@@ -55,18 +57,20 @@ Nothing is sent back to Avrae.
 | `socket.ts` | The connection to the backend |
 | `components/` | The parts of the extension window |
 | `admin/` | The admin page, which is a page of its own (`admin.html`) and does not run in Owlbear |
-| `managers/Reports.ts` | Tells the backend which room this is and what failed |
+| `managers/Reports.ts` | Tells the backend which room this is, what is used in it and what failed. Other files say so with `noteUse` in `managers/Uses.ts`. |
 | `managers/ChannelConnection.ts` | The Discord server and channel that the room is connected to |
 | `managers/combat/TokenManager.ts` | Keeps the tokens up to date |
 | `managers/combat/MonsterHealth.ts` | Decides whose health players see. The tokens, the list of players and so the map in Discord all follow it. |
 | `managers/combat/Drawer.ts` | Decides whose extension draws on the tokens and saves the moves |
 | `managers/markers/TokenMarkers.ts` | Decides which markers on a token have to change |
 | The other files in `managers/markers/` | Drawing those markers |
+| `managers/markers/MarkerPlaces.ts` | Finds markers which stayed behind when their token was moved, so that they are drawn again |
 | `managers/markers/EffectIcons.ts` | Which icon an effect gets |
 | `managers/markers/EffectMenu.ts`, `effects/` | The list of effects in the menu of a token, which is a page of its own (`token-effects.html`) |
 | `managers/tokens/NameLinks.ts` | Matching combatants to tokens |
 | `managers/movement/` | The moves of the current turn |
 | `managers/tokens/TokenPlacing.ts`, `TokenImages.ts`, `FreeSpots.ts` | Placing tokens for combatants without one |
+| `managers/tokens/DeadTokens.ts` | Deleting the tokens of dead creatures |
 | `managers/map/` | Drawing the map and sending it to Discord |
 
 ### `extension/public`
@@ -94,8 +98,9 @@ The types are in `backend/src/contract.ts`, except for those of the map routes.
 | `POST /api/admin/session` | Signs in to the admin page with a code from Discord, and sets a cookie. `DELETE` signs out. |
 | `GET /api/admin/overview` | Everything on the admin page |
 | `DELETE /api/admin/problems/:key` | Clears a problem |
+| `POST /api/admin/message` | Sends the owner of the bot a test message |
 
-The last two need that cookie, and also answer during an outage. The two before the admin routes need the token as `Authorization: Bearer <token>`. During an outage of the database, every route except `/api/bot` and the admin routes answers with status 503 and `{ "error": "database" }`. `/api/bot` does that with `"discord"` until the bot has logged in.
+The last three need that cookie, and also answer during an outage. The two before the admin routes need the token as `Authorization: Bearer <token>`. During an outage of the database, every route except `/api/bot` and the admin routes answers with status 503 and `{ "error": "database" }`. `/api/bot` does that with `"discord"` until the bot has logged in.
 
 | Socket event | From | What it says |
 | --- | --- | --- |
@@ -105,6 +110,7 @@ The last two need that cookie, and also answer during an outage. The two before 
 | `drawMap` | Backend | Asks a tab for a picture of the map |
 | `getChannels` | Extension | Asks for the channels of a server |
 | `reportRoom` | Extension | Which room this is and what it is connected to, to count the rooms |
+| `reportUse` | Extension | A feature was used in this room |
 | `reportProblem` | Extension | Something failed |
 | `mapSharing` | Extension | Which channel this tab can draw the map for |
 
@@ -118,7 +124,9 @@ In the database `avraesync`:
 | --- | --- |
 | `activeInits` | The last combat of each channel, which is kept after it ended until the next one |
 | `mapLinks` | Which browsers may post the map in a channel. It only has a hash of each token. |
-| `rooms` | When each room with the extension was last open, and what it is connected to. It only has a hash of the ID, as anyone with the ID can open the room. MongoDB removes it after a year. |
+| `rooms` | When each room with the extension was last open, and what it is connected to and when each feature was last used in it. It only has a hash of the ID, as anyone with the ID can open the room. MongoDB removes it after a year. |
+| `days` | How many servers and rooms there were on each day, in UTC |
+| `servers` | When each server added the bot, and when it was removed. MongoDB removes it a year after that. |
 | `problems` | What went wrong and how often. MongoDB removes it after 30 days. |
 | `mapPictures` | The messages with the last picture and notice in a channel, to replace them |
 

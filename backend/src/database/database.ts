@@ -1,5 +1,6 @@
 import type { Collection } from "mongodb";
 import type { InitData } from "./combats.js";
+import type { Day, KnownServer } from "./growth.js";
 import type { MapLink, MapPicture } from "./mapLinks.js";
 import type { Problem } from "./problems.js";
 import type { Room } from "./rooms.js";
@@ -10,6 +11,7 @@ const retryDelayMs = 10_000;
 // How long to keep what is only for the admin page
 const problemDays = 30;
 const roomDays = 365;
+const removedServerDays = 365;
 
 /** Not set until the database was reached for the first time */
 export const collections: {
@@ -18,6 +20,8 @@ export const collections: {
 	mapPictures?: Collection<MapPicture>;
 	problems?: Collection<Problem>;
 	rooms?: Collection<Room>;
+	days?: Collection<Day>;
+	servers?: Collection<KnownServer>;
 } = {};
 
 /** The filter for combats which did not end */
@@ -42,6 +46,9 @@ const prepareAdminData = async () => {
 		await collections.problems?.createIndex({ lastAt: 1 }, { expireAfterSeconds: problemDays * daySeconds });
 		await collections.rooms?.createIndex({ roomHash: 1 }, { unique: true });
 		await collections.rooms?.createIndex({ lastSeenAt: 1 }, { expireAfterSeconds: roomDays * daySeconds });
+		await collections.days?.createIndex({ day: 1 }, { unique: true });
+		// Servers which still have the bot have no such date, so they stay
+		await collections.servers?.createIndex({ removedAt: 1 }, { expireAfterSeconds: removedServerDays * daySeconds });
 	}
 	catch (error) {
 		console.error("Could not prepare the database for the admin page: ", error);
@@ -80,6 +87,8 @@ export const startDatabase = async () => {
 		collections.mapPictures = database.collection("mapPictures");
 		collections.problems = database.collection("problems");
 		collections.rooms = database.collection("rooms");
+		collections.days = database.collection("days");
+		collections.servers = database.collection("servers");
 		await loadMessageCache();
 		await prepareAdminData();
 

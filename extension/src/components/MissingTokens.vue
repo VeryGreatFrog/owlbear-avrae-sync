@@ -32,7 +32,7 @@ const countTokens = (amount: number) => `${amount} ${amount === 1 ? "token" : "t
 			<button v-if="undoableIds.length > 0" type="button" class="quiet" :disabled="placing.isBusy" title="Remove the tokens which were just placed" @click="undoPlacing()">
 				<IconUndo /> Undo {{ countTokens(undoableIds.length) }}
 			</button>
-			<button v-if="count > 0" type="button" :disabled="placing.isBusy" title="Place them near the middle of your view. Creatures are hidden from players." @click="placeMissingTokens(chosen.map(({ kind }) => kind))">
+			<button v-if="count > 0" type="button" :disabled="placing.isBusy" title="Place them near the middle of your view" @click="placeMissingTokens(chosen.map(({ kind }) => kind))">
 				Place {{ countTokens(count) }}
 			</button>
 		</div>
@@ -49,6 +49,10 @@ const countTokens = (amount: number) => `${amount} ${amount === 1 ? "token" : "t
 				<IconRemove />
 			</button>
 		</div>
+		<label v-if="kinds.length > 0" title="When this is off, players see new creatures right away. Player characters are always visible.">
+			<input type="checkbox" role="switch" :checked="placing.hidesCreatures" @change="placing.setHiding(($event.target as HTMLInputElement).checked)">
+			<span>Hide new creatures from players</span>
+		</label>
 	</section>
 </template>
 

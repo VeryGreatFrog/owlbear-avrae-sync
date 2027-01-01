@@ -7,6 +7,7 @@ import { buildArmorClassToken } from "./ArmorClassMarker";
 import { buildConditionTokens } from "./ConditionMarkers";
 import { buildCurrentTurnToken } from "./CurrentTurnMarker";
 import { buildDeadMarker, buildDownedMarker, buildHealthStatusToken, buildHealthToken, isDowned } from "./HealthMarkers";
+import { rememberPlaces } from "./MarkerPlaces";
 import { getDeadCombatant, getMarker } from "./Markers";
 
 /** What has to change in the scene */
@@ -69,7 +70,7 @@ export const updateMarkers = async (item: Image, combatant: CombatantData, cache
 		replace("isCondition", conditions === undefined ? [] : buildConditionTokens(item, boundingBox, conditions, sceneDpi, isConditionsOutdated));
 	if (isCurrentTurn !== cached?.isCurrentTurn)
 		replace("isCurrentTurn", isCurrentTurn === undefined ? [] : [buildCurrentTurnToken(item, boundingBox, sceneDpi)]);
-	return { toAdd, toDelete };
+	return { toAdd: rememberPlaces(toAdd, item), toDelete };
 };
 
 /**

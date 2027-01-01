@@ -7,6 +7,7 @@ import { isDrawing, isInside, matchesBounds } from "../map/MapOutlines";
 import { MapUnavailableError } from "../map/MapScene";
 import { createSightCheck } from "../map/PlayerSight";
 import { getCellMiddles } from "../movement/Distances";
+import { noteUse } from "../Uses";
 import nameLinks from "./NameLinks";
 import { getDisplayName, isCharacterToken } from "./Tokens";
 
@@ -57,6 +58,7 @@ const copyTargets = async (tokens: Image[], elementId: string, remark = "") => {
 			return;
 		}
 
+		noteUse("copyTargets");
 		const text = [...targets].map(toArgument).join(" ");
 		if (await copyText(text))
 			await OBR.notification.show(`Copied ${targets.size} ${targets.size === 1 ? "target" : "targets"}. ${note}`.trim(), note === "" ? "SUCCESS" : "WARNING");

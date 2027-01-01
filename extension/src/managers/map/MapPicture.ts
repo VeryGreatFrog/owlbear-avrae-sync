@@ -7,6 +7,7 @@ import { getPluginId, isPlayerGM } from "../../helper";
 import { server, socket } from "../../socket";
 import room from "../ChannelConnection";
 import tokenManager from "../combat/TokenManager";
+import { noteUse } from "../Uses";
 import { describePositions, drawMap } from "./MapImage";
 import { deleteLink, describeRefusal, emptyLink, parseRoomUrl, problems, readAnswer, readLink, requestLink, saveLink, uploadPictures } from "./MapLink";
 import { readScene } from "./MapReader";
@@ -214,6 +215,7 @@ const mapPicture = reactive({
 			if (response.ok) {
 				Object.assign(this, { problem: "", lastPostedMs: Date.now(), lastTurn: turn, lastPositions: positions });
 				this.save();
+				noteUse("map");
 				return;
 			}
 			const { error } = await readAnswer(response);

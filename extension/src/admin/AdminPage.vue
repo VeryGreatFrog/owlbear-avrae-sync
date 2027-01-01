@@ -1,13 +1,21 @@
 <script setup lang="ts">
-import type { AdminProblem, AdminServer } from "../types";
-import { computed } from "vue";
+import type { AdminProblem, AdminServer, Feature } from "../types";
+import { computed, ref } from "vue";
 import IconSignOut from "~icons/lucide/log-out";
 import IconRefresh from "~icons/lucide/refresh-cw";
 import IconWarning from "~icons/lucide/triangle-alert";
+import DayChart from "./DayChart.vue";
 import { redirectUri } from "./signIn";
 import { useOverview } from "./useOverview";
 
-const { view, overview, signedOut, loadedAt, problem, load, signIn, signOut, removeProblem } = useOverview();
+const { view, overview, signedOut, loadedAt, problem, load, signIn, signOut, sendTest, removeProblem } = useOverview();
+
+const testState = ref<"" | "sending" | "sent" | "failed">("");
+const testTexts = { "": "", "sending": "Sending…", "sent": "Sent. Look at your direct messages in Discord.", "failed": "That did not work. Check in Discord that you share a server with the bot and allow direct messages from its members." };
+const test = async () => {
+	testState.value = "sending";
+	testState.value = await sendTest() ? "sent" : "failed";
+};
 
 const formatTime = (time: number) => new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const formatDate = (time: number) => time > 0 ? new Date(time).toLocaleDateString(undefined, { dateStyle: "medium" }) : "?";
@@ -53,6 +61,43 @@ const tiles = computed(() => {
 		{ label: "Rooms open now", value: rooms?.openNow, note: "With at least one person in them" },
 		{ label: "Running combats", value: combats, note: "Not ended, as far as known" }
 	];
+});
+
+const dayMs = 24 * 60 * 60 * 1000;
+// A chart of the first few days would look like there is nothing else
+const minDays = 30;
+
+/** Every day from the first one which was saved until now, also the ones which were not saved */
+const days = computed(() => {
+	const saved = new Map(overview.value?.days.map(entry => [entry.day, entry]));
+	const today = Math.floor(loadedAt.value / dayMs) * dayMs;
+	const amount = Math.max(minDays, Math.round((today - Math.min(today, ...saved.keys())) / dayMs) + 1);
+	return Array.from({ length: amount }, (_, index) => {
+		const day = today - (amount - 1 - index) * dayMs;
+		return { day, servers: saved.get(day)?.servers, rooms: saved.get(day)?.rooms };
+	});
+});
+const savedDays = computed(() => [...overview.value?.days ?? []].reverse());
+const formatDay = (day: number) => new Date(day).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" });
+
+const featureNames: Record<Feature, string> = {
+	map: "Map posted in Discord",
+	movement: "Movement shown",
+	placeTokens: "Missing tokens placed",
+	deleteDead: "Dead creatures deleted",
+	copyTargets: "Targets copied",
+	nameLinks: "Names linked",
+	showTurn: "Current turn or a combatant shown"
+};
+
+/** With the one that is used in the most rooms first */
+const features = computed(() => {
+	const { rooms, features: counts } = overview.value ?? {};
+	if (!rooms || !counts)
+		return undefined;
+	return (Object.keys(featureNames) as Feature[])
+		.map(feature => ({ feature, name: featureNames[feature], rooms: counts[feature], share: Math.min(1, counts[feature] / Math.max(1, rooms.connected)) }))
+		.sort((a, b) => b.rooms - a.rooms);
 });
 </script>
 
@@ -142,8 +187,77 @@ const tiles = computed(() => {
 				</p>
 			</section>
 
+			<section v-if="overview.rooms">
+				<h2>Growth</h2>
+				<div class="charts">
+					<DayChart title="Servers with the bot" :days="days.map(({ day, servers: value }) => ({ day, value }))" />
+					<DayChart title="Rooms opened per day" :days="days.map(({ day, rooms: value }) => ({ day, value }))" />
+				</div>
+				<details>
+					<summary>Show as a table</summary>
+					<div class="scroll">
+						<table>
+							<thead>
+								<tr>
+									<th>Day (UTC)</th>
+									<th class="number">
+										Servers
+									</th>
+									<th class="number">
+										Rooms
+									</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr v-for="{ day, servers: amount, rooms } in savedDays" :key="day">
+									<td>{{ formatDay(day) }}</td>
+									<td class="number">
+										{{ amount ?? "?" }}
+									</td>
+									<td class="number">
+										{{ rooms }}
+									</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</details>
+				<h3>Servers that added or removed the bot last</h3>
+				<p v-if="overview.serverChanges.length === 0" class="muted">
+					None yet.
+				</p>
+				<ul v-else class="changes">
+					<li v-for="{ name, isAdded, at } in overview.serverChanges" :key="`${name} ${isAdded} ${at}`">
+						<span>{{ isAdded ? "Added" : "Removed" }}</span> {{ name }} <span class="muted">{{ formatTime(at) }}</span>
+					</li>
+				</ul>
+			</section>
+
+			<section v-if="features">
+				<h2>What is used</h2>
+				<p class="muted">
+					In how many rooms in the last 30 days. The bars compare that with the {{ count(overview.rooms?.connected ?? 0, "room") }} connected to a Discord channel.
+				</p>
+				<ul class="features">
+					<li v-for="{ feature, name, rooms, share } in features" :key="feature">
+						<span>{{ name }}</span>
+						<span class="bar"><i :style="{ width: `${share * 100}%` }" /></span>
+						<span class="number">{{ rooms }}</span>
+					</li>
+				</ul>
+			</section>
+
 			<section>
 				<h2>Problems in the last 30 days</h2>
+				<p class="muted">
+					The bot sends you a direct message about new problems, and about outages of more than 3 minutes.
+				</p>
+				<p class="test">
+					<button type="button" :disabled="testState === 'sending'" @click="test()">
+						Send me a test message
+					</button>
+					<span role="status">{{ testTexts[testState] }}</span>
+				</p>
 				<p v-if="overview.problems.length === 0" class="muted">
 					Nothing went wrong.
 				</p>
@@ -320,6 +434,71 @@ h2 {
 	}
 }
 
+.charts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+	gap: 0.75rem;
+}
+
+summary {
+	width: fit-content;
+	color: var(--muted);
+	font-size: 0.8125rem;
+	cursor: pointer;
+}
+
+h3 {
+	margin-top: 0.5rem;
+}
+
+.changes,
+.features {
+	display: grid;
+	gap: 0.375rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.changes {
+	max-height: 12rem;
+	overflow-y: auto;
+	overflow-wrap: anywhere;
+
+	span:first-child {
+		display: inline-block;
+		width: 4.5rem;
+		color: var(--muted);
+	}
+}
+
+.features li {
+	display: grid;
+	grid-template-columns: minmax(8rem, 16rem) minmax(0, 1fr) 2.5rem;
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.bar {
+	height: 8px;
+	border-radius: 4px;
+	background-color: var(--panel);
+
+	i {
+		display: block;
+		height: 100%;
+		border-radius: 0 4px 4px 0;
+		background-color: #8484e8;
+	}
+}
+
+.test {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+}
+
 .problems {
 	margin: 0;
 	padding: 0;
@@ -340,13 +519,6 @@ h2 {
 
 	.message {
 		overflow-wrap: anywhere;
-	}
-
-	summary {
-		width: fit-content;
-		color: var(--muted);
-		font-size: 0.8125rem;
-		cursor: pointer;
 	}
 
 	pre {

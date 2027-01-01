@@ -4,8 +4,10 @@ import path from "node:path";
 import dotenv from "dotenv";
 import express from "express";
 import { initAdmin } from "./src/app/admin.js";
+import { initAlerts } from "./src/app/alerts.js";
 import { app } from "./src/app/app.js";
 import { initBot } from "./src/app/bot.js";
+import { initGrowth } from "./src/app/growth.js";
 import { initInitiative } from "./src/app/initiative.js";
 import { initMapPictures } from "./src/app/mapPictures.js";
 import { handleError, requireDatabase } from "./src/app/middleware.js";
@@ -49,6 +51,8 @@ httpServer.listen(Number.parseInt(port), () => {
 	console.info(`API: Server listening to port ${port}`);
 });
 initSocket(httpServer);
+initAlerts();
+initGrowth(client);
 
 // The server is up before these are, so that the extension can tell what it is waiting for
 await startDatabase();

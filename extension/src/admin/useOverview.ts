@@ -78,6 +78,17 @@ export const useOverview = () => {
 		}
 	};
 
+	/** Let the bot send a message to who is signed in. Returns whether that worked. */
+	const sendTest = async () => {
+		try {
+			return (await request("message", { method: "POST" })).ok;
+		}
+		catch (error) {
+			console.error("Could not send a test message", error);
+			return false;
+		}
+	};
+
 	onMounted(async () => {
 		const code = takeCode();
 		if (code !== undefined)
@@ -102,6 +113,7 @@ export const useOverview = () => {
 			else if (problem.value === "")
 				problem.value = problems.notReady;
 		},
+		sendTest,
 		signOut: async () => change("session"),
 		removeProblem: async (key: string) => change(`problems/${key}`)
 	};

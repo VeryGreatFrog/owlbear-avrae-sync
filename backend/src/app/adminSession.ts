@@ -5,8 +5,8 @@
 import type { NextFunction, Request, Response } from "express";
 import type { AdminSignedOut, AdminSignInProblem } from "../contract.js";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { Team } from "discord.js";
 import { rateLimit } from "express-rate-limit";
+import { getOwnerId } from "../discord-bot/owner.js";
 import { getReadyClient } from "../discord-bot/readyClient.js";
 import { isRecord } from "../helper.js";
 import { app } from "./app.js";
@@ -88,9 +88,7 @@ const checkCode = async (code: string, redirectUri: string): Promise<AdminSignIn
 	const result = await getUserId(client.application.id, code, redirectUri);
 	if ("error" in result)
 		return result.error;
-	const { owner } = await client.application.fetch();
-	const ownerId = owner instanceof Team ? owner.ownerId : owner?.id;
-	return ownerId === result.userId ? undefined : "notOwner";
+	return await getOwnerId() === result.userId ? undefined : "notOwner";
 };
 
 export const initAdminSession = () => {

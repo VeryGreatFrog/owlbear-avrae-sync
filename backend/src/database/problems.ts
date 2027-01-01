@@ -30,6 +30,14 @@ const getKey = (source: Problem["source"], message: string) =>
 const merge = (older: Problem | undefined, newer: Problem): Problem =>
 	older ? { ...newer, count: older.count + newer.count, firstAt: older.firstAt } : newer;
 
+type NewProblemsListener = (problems: Problem[]) => void;
+const listeners: NewProblemsListener[] = [];
+
+/** Run something when problems are saved which were not known yet */
+export const onNewProblems = (listener: NewProblemsListener) => {
+	listeners.push(listener);
+};
+
 const canSave = () => collections.problems !== undefined && !getOutages().includes("database");
 
 const save = async () => {
@@ -38,13 +46,16 @@ const save = async () => {
 	const problems = [...pending.values()];
 	pending.clear();
 	try {
-		await collections.problems?.bulkWrite(problems.map(({ key, count, firstAt, ...latest }) => ({
+		const result = await collections.problems?.bulkWrite(problems.map(({ key, count, firstAt, ...latest }) => ({
 			updateOne: {
 				filter: { key },
 				update: { $set: latest, $inc: { count }, $setOnInsert: { firstAt } },
 				upsert: true
 			}
 		})));
+		const added = problems.filter((_problem, index) => result?.upsertedIds[index] !== undefined);
+		if (added.length > 0)
+			listeners.forEach(listener => listener(added));
 	}
 	catch {
 		// Reporting this would add another problem which can't be saved. They are saved with the next one, or after the outage.

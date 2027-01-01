@@ -5,6 +5,7 @@ import IconClear from "~icons/lucide/eraser";
 import IconCurrentTurn from "~icons/lucide/locate-fixed";
 import IconResync from "~icons/lucide/refresh-cw";
 import ChannelSelector from "./components/ChannelSelector.vue";
+import DeadTokens from "./components/DeadTokens.vue";
 import InitiativeList from "./components/InitiativeList.vue";
 import MapInDiscord from "./components/MapInDiscord.vue";
 import MissingTokens from "./components/MissingTokens.vue";
@@ -55,6 +56,7 @@ const clear = async (stop = false) => {
 		<MovementList />
 		<MonsterHealth v-if="isGM" />
 		<InitiativeList />
+		<DeadTokens />
 		<MissingTokens />
 		<NameLinks />
 		<MapInDiscord v-if="isGM" />

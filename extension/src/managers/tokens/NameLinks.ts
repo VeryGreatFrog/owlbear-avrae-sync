@@ -2,6 +2,7 @@ import type { Image } from "@owlbear-rodeo/sdk";
 import OBR from "@owlbear-rodeo/sdk";
 import { reactive } from "vue";
 import { getPluginId, isPlainObject, isPlayerGM } from "../../helper";
+import { noteUse } from "../Uses";
 import { getTokenName } from "./Tokens";
 
 const metadataKey = getPluginId("nameLinks");
@@ -51,6 +52,8 @@ export default reactive({
 		try {
 			await OBR.room.setMetadata({ [metadataKey]: links });
 			this.links = links;
+			if (tokenName !== "")
+				noteUse("nameLinks");
 		}
 		catch (error) {
 			console.error("Could not save the name links", error);

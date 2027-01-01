@@ -100,6 +100,9 @@ export interface RoomReport {
 	channelId: string;
 }
 
+/** What is counted to see which parts of the extension are used */
+export type Feature = "map" | "movement" | "placeTokens" | "deleteDead" | "copyTargets" | "nameLinks" | "showTurn";
+
 /** Something which went wrong in the extension */
 export interface ProblemReport {
 	message: string;
@@ -138,6 +141,22 @@ export interface AdminRooms {
 	connected: number;
 }
 
+/** The numbers of one day, for the admin page */
+export interface AdminDay {
+	/** The start of the day in UTC, as a unix timestamp */
+	day: number;
+	/** Not set when the bot was not logged in that day */
+	servers?: number;
+	rooms: number;
+}
+
+/** A server which added or removed the bot */
+export interface AdminServerChange {
+	name: string;
+	isAdded: boolean;
+	at: number;
+}
+
 /** Something which went wrong, for the admin page */
 export interface AdminProblem {
 	key: string;
@@ -174,6 +193,12 @@ export interface AdminOverview {
 	servers?: AdminServer[];
 	/** Not set without a database */
 	rooms?: AdminRooms;
+	/** In how many rooms each feature was used in the last 30 days. Not set without a database. */
+	features?: Record<Feature, number>;
+	/** The last 90 days, as far as they were saved, with the oldest first */
+	days: AdminDay[];
+	/** With the latest first */
+	serverChanges: AdminServerChange[];
 	problems: AdminProblem[];
 }
 
@@ -208,5 +233,6 @@ export interface ClientToServerEvents {
 	getChannels: (guildId: string, answer: (answer: GuildAnswer) => void) => void;
 	mapSharing: (sharing: MapSharing, answer: (problem: "unlinked") => void) => void;
 	reportRoom: (report: RoomReport) => void;
+	reportUse: (feature: Feature) => void;
 	reportProblem: (report: ProblemReport) => void;
 }

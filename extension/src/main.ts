@@ -10,6 +10,7 @@ import { initEffectMenu } from "./managers/markers/EffectMenu.ts";
 import { initMovement } from "./managers/movement/Movement.ts";
 import { initFailureReports, initRoomReport } from "./managers/Reports.ts";
 import { initCopyTargets } from "./managers/tokens/CopyTargets.ts";
+import { initDeadTokens } from "./managers/tokens/DeadTokens.ts";
 import { initTokenPlacing } from "./managers/tokens/TokenPlacing.ts";
 import "./style.css";
 import "./socket.ts";
@@ -23,6 +24,7 @@ OBR.onReady(async () => {
 	await startPart("the effects in the menu of tokens", initEffectMenu);
 	await startPart("movement", initMovement);
 	await startPart("placing tokens", initTokenPlacing);
+	await startPart("deleting dead creatures", initDeadTokens);
 	await startPart("the map in Discord", () => mapPicture.init());
 
 	const app = createApp(App);
