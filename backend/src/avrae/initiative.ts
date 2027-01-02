@@ -107,12 +107,12 @@ export const readInitiative = (content: string, previous?: InitiativeState): Ini
 /**
  * Whether this looks like a player character. Avrae does not say who is one, so when in doubt the answer is no:
  * - Avrae hides the exact health of creatures, unless the DM adds them with "-h True".
- * - Groups are meant for creatures.
  * - Creatures get a numbered name by default, like "GO1".
+ * Being in a group says nothing, as characters can also be in one, for example with their companions.
  * A visible creature which the DM gave a name of its own can not be told apart. Its AC is also public in Discord.
  */
-const isLikelyPlayer = ({ name, maxHp, group }: TrackedCombatant) =>
-	maxHp !== undefined && maxHp > 0 && group === undefined && !/\d$/.test(name);
+const isLikelyPlayer = ({ name, maxHp }: TrackedCombatant) =>
+	maxHp !== undefined && maxHp > 0 && !/\d$/.test(name);
 
 const isDead = ({ hpStatus }: TrackedCombatant) => hpStatus === "Dead" || hpStatus === "Very Dead";
 

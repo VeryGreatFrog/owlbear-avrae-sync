@@ -59,6 +59,7 @@ const toggle = (kind: string) => skipped.has(kind) ? skipped.delete(kind) : skip
 <style scoped>
 .missing {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 0.375rem;
 }
 
