@@ -1,35 +1,102 @@
-name: Build project
+name: Build and deploy
+
 on:
-    push:
-        branches:
-            - main
-env:
-    NODE_ENV: production
+    release:
+        types: [published]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+defaults:
+    run:
+        shell: bash
+
+# Do not interrupt deployctl while it is applying a deployment.
+concurrency:
+    group: deployctl-production
+    cancel-in-progress: false
+
 jobs:
-    build-and-push:
-        runs-on: ubuntu-latest
+    build:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        permissions:
+            contents: read
+            packages: write
+        outputs:
+            image: ${{ steps.image.outputs.image }}
         steps:
-            - uses: actions/checkout@master
-            - uses: actions/setup-node@v4
-            - name: Installing extension dependencies
-              working-directory: ./extension
-              run: npm install --include dev
-            - name: Installing backend dependencies
-              working-directory: ./backend
-              run: npm install --include dev
-            - name: Building the extension
-              working-directory: ./extension
-              run: npm run build
-            - name: Building the backend
-              working-directory: ./backend
-              run: npm run build
-            - name: Copy package.json of backend
-              working-directory: ./backend
-              run: cp package.json ../build/backend/package.json
-            - name: Deploy to output branch
-              uses: s0/git-publish-subdir-action@develop
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+            - name: Resolve lowercase image repository
+              id: repository
               env:
-                  REPO: self
-                  BRANCH: output
-                  FOLDER: ./build
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  REPOSITORY: ${{ github.repository }}
+              run: echo "name=ghcr.io/${REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+            - uses: docker/login-action@v3
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.repository_owner }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - uses: docker/setup-buildx-action@v3
+            - name: Build and push the deployment image
+              id: docker
+              uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  push: true
+                  platforms: linux/amd64
+                  tags: ${{ steps.repository.outputs.name }}:release-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
+            - name: Record registry-provided immutable digest
+              id: image
+              env:
+                  REPOSITORY: ${{ steps.repository.outputs.name }}
+                  DIGEST: ${{ steps.docker.outputs.digest }}
+              run: |
+                  [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Invalid registry digest" >&2; exit 1; }
+                  echo "image=$REPOSITORY@$DIGEST" >> "$GITHUB_OUTPUT"
+                  echo "Published: \`$REPOSITORY@$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
+
+    production:
+        needs: build
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        permissions: {}
+        steps:
+            - name: Configure restricted production SSH identity
+              env:
+                  SSH_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+                  SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+              run: |
+                  if [[ -z "$SSH_KEY" || -z "$SSH_KNOWN_HOSTS" ]]; then
+                      echo "Missing production SSH private key or known hosts" >&2
+                      exit 1
+                  fi
+                  umask 077
+                  ssh_dir="$RUNNER_TEMP/deployctl-ssh"
+                  mkdir -- "$ssh_dir"
+                  printf '%s\n' "$SSH_KEY" > "$ssh_dir/deployctl"
+                  printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+            - name: Deploy immutable image to production
+              env:
+                  IMAGE: ${{ needs.build.outputs.image }}
+                  DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+                  DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+              run: |
+                  [[ "$IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]] || { echo "Invalid immutable image" >&2; exit 1; }
+                  if [[ -z "$DEPLOY_HOST" || -z "$DEPLOY_USER" ]]; then
+                      echo "Missing production SSH host or user" >&2
+                      exit 1
+                  fi
+                  ssh_dir="$RUNNER_TEMP/deployctl-ssh"
+                  ssh -F /dev/null -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+                      -o UserKnownHostsFile="$ssh_dir/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+                      -i "$ssh_dir/deployctl" -l "$DEPLOY_USER" -- "$DEPLOY_HOST" "deploy $IMAGE"
+                  echo "Deployed to production: \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
+            - name: Remove production SSH credentials
+              if: ${{ always() }}
+              run: rm -rf -- "$RUNNER_TEMP/deployctl-ssh"

@@ -148,3 +148,14 @@ At every push to `main`, [a GitHub workflow](.github/workflows/main.yml) builds 
 ## Questions and support
 
 Join the [Discord server](https://discord.gg/YS7BfGGzDv) for questions, ideas and bugs. It is the server of Bestiary Builder, and Initiative Leap has its own channel there.
+The extension is a micro-frontend using `Vue` and the `Owlbear` SDK. It communicates with the backend using `socket.io`.
+
+## GitHub Actions Deployment
+
+Publishing a GitHub release or manually running the workflow builds the backend and extension into a single `linux/amd64` image and publishes it to `ghcr.io/<owner>/owlbear-avrae-sync`. After the build succeeds, the production job sends `deploy <image>@sha256:<digest>` to the VPS's restricted deployctl SSH account.
+
+VPS Setup:
+- Confirm the VPS is AMD64 (x86-64) and can pull the GHCR package by digest. If the package is private, provision GHCR pull credentials for the account running deployctl on the VPS.
+- Configure a production-only deployctl instance for Owlbear, with `manage_database = false`, the workflow's GHCR repository, `app_port = 3000`, and `health_path = "/health/ready"`. The readiness endpoint checks Discord and MongoDB without writing data. MongoDB stays independently managed. Supply the app's runtime settings through Compose, not the image. If the VPS also runs deployctl for another project, keep Owlbear's configuration and state separate; its restricted SSH account must target Owlbear's config, not the other project's production config.
+- Add repository Actions secrets: `DEPLOY_HOST` (hostname), `DEPLOY_USER` (restricted SSH account), `DEPLOY_SSH_PRIVATE_KEY` (CI key for that account), and `DEPLOY_SSH_KNOWN_HOSTS` (verified host key in OpenSSH `known_hosts` format).
+
