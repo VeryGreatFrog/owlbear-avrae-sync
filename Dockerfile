@@ -21,7 +21,8 @@ COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev
 
 FROM node:24-bookworm-slim
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    frontendPath=/app/extension
 WORKDIR /app/backend
 COPY --from=dependencies /app/backend/package.json ./
 COPY --from=dependencies /app/backend/node_modules ./node_modules
