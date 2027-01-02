@@ -6,11 +6,18 @@ import { getPluginId, isPlainObject, isPlayerGM } from "../../helper";
 const metadataKey = getPluginId("roomSettings");
 const movementKey = getPluginId("tracksMovement");
 const monsterHealthKey = getPluginId("monsterHealth");
+const effectDisplayKey = getPluginId("effectDisplay");
+const hidesDurationsKey = getPluginId("hidesEffectDurations");
 
 /** What is shown of someone's health: the bar with the words or numbers of Avrae, only the bar, or nothing */
 export type HealthDisplay = "words" | "bar" | "none";
 
 const parseHealthDisplay = (value: unknown): HealthDisplay => value === "bar" || value === "none" ? value : "words";
+
+/** Which effects are on the tokens: all, only those with an icon, the three most important of those, or none */
+export type EffectDisplay = "all" | "icons" | "shortest" | "none";
+
+const parseEffectDisplay = (value: unknown): EffectDisplay => value === "all" || value === "shortest" || value === "none" ? value : "icons";
 
 /** The settings of this room, which only a GM can change */
 export default reactive({
@@ -24,6 +31,10 @@ export default reactive({
 	tracksMovement: true,
 	/** What players see of the health of monsters */
 	monsterHealth: parseHealthDisplay(undefined),
+	/** Which effects are on the tokens */
+	effectDisplay: parseEffectDisplay(undefined),
+	/** Whether the time left is not on the effects, which is off until a GM turns it on */
+	hidesDurations: false,
 
 	async setChannel(id: string) {
 		if (!await isPlayerGM())
@@ -56,6 +67,20 @@ export default reactive({
 		this.monsterHealth = display;
 	},
 
+	async setEffectDisplay(display: EffectDisplay) {
+		if (!await isPlayerGM())
+			return;
+		await OBR.room.setMetadata({ [effectDisplayKey]: display });
+		this.effectDisplay = display;
+	},
+
+	async setDurationHiding(isOn: boolean) {
+		if (!await isPlayerGM())
+			return;
+		await OBR.room.setMetadata({ [hidesDurationsKey]: isOn });
+		this.hidesDurations = isOn;
+	},
+
 	async init() {
 		const load = (metadata: Metadata) => {
 			const settings = metadata[metadataKey];
@@ -64,6 +89,8 @@ export default reactive({
 			this.guildId = typeof guildId === "string" ? guildId : "";
 			this.tracksMovement = metadata[movementKey] !== false;
 			this.monsterHealth = parseHealthDisplay(metadata[monsterHealthKey]);
+			this.effectDisplay = parseEffectDisplay(metadata[effectDisplayKey]);
+			this.hidesDurations = metadata[hidesDurationsKey] === true;
 		};
 		load(await OBR.room.getMetadata());
 		// Follow the changes of a GM in everyone's extension

@@ -484,6 +484,7 @@
 				<li><a href="#tokens">Health, armor class, effects and the current turn</a> on the tokens</li>
 				<li>The <a href="#list">initiative order</a> inside Owlbear</li>
 				<li><a href="#monster-health">Hidden monster health</a>, if the GM wants that</li>
+				<li><a href="#effect-display">Fewer effect icons</a>, if the GM wants that</li>
 				<li><a href="#movement">Movement</a> with distances and undo</li>
 				<li><a href="#targets">Avrae targets</a> copied from the tokens you select</li>
 				<li><a href="#place">Missing tokens</a> placed for you</li>
@@ -552,10 +553,11 @@
 					<dt>Conditions and effects</dt>
 					<dd>
 						An icon for each condition and for common effects, such as Bless, Hex or Rage. Small differences in the name
-						don't matter, so "Blessed" and "Bless (level 2)" also work. Any other effect gets a badge with its first
-						letters, like "TC" for Tasha's Caustic Brew. If Avrae shows how long it lasts, the number on the icon is the
-						rounds left, and 1 means it ends within a round. Long durations are shown like "10m" or "8h". Right-click
-						the token to see the full name and duration of each effect.
+						don't matter, so "Blessed" and "Bless (level 2)" also work. Other effects are not on the token, unless the
+						GM chooses <a href="#effect-display">All effects</a>. They then get a badge with letters, like "TC" for
+						Tasha's Caustic Brew. If Avrae shows how long it lasts, the number on the icon is the rounds left, and 1
+						means it ends within a round. Long durations are shown like "10m" or "8h". Right-click the token to see the
+						full name and duration of each effect.
 					</dd>
 				</div>
 				<div>
@@ -723,10 +725,30 @@
 				spot a typo before the fight starts. See <a href="#missing">Match names</a>.
 			</p>
 
+			<h3 id="effect-display">Effect display setting</h3>
+			<p>
+				As the GM, open the extension and choose what is on the tokens under <strong>Configuration</strong>,
+				<strong>Effect display type</strong>. It counts for everyone in the room, and for the map in Discord.
+			</p>
+			<ul>
+				<li><strong>All effects:</strong> icons, and badges with letters for effects without an icon.</li>
+				<li><strong>Only icons:</strong> no badges with letters. This is the default.</li>
+				<li>
+					<strong>Only 3 icons, conditions first:</strong> conditions like Prone come first, then the effects with the
+					least time left. Permanent effects come last.
+				</li>
+				<li><strong>No effects:</strong> no icons or badges at all.</li>
+			</ul>
+			<p>
+				Turn on <strong>Hide effect durations</strong> to leave the time left off the icons. You can right-click a token
+				to see all its effects and durations with every setting.
+			</p>
+
 			<h3 id="monster-health">Monster health display setting</h3>
 			<p>
-				As the GM, open the extension and choose what players see under <strong>Monster health display type</strong>. It
-				changes the tokens, the initiative list of players and the map in Discord, and is saved in the room.
+				As the GM, open the extension and choose what players see under <strong>Configuration</strong>,
+				<strong>Monster health display type</strong>. It changes the tokens, the initiative list of players and the map
+				in Discord, and is saved in the room.
 			</p>
 			<ul>
 				<li><strong>Health bar with words:</strong> everything Avrae shows, like Bloodied.</li>
@@ -787,8 +809,8 @@
 				yourself counts as another move.
 			</p>
 			<p>
-				The GM can turn movement off for everyone with <strong>Track in this room</strong>. That also removes the
-				segments of this turn. The setting is saved in the room.
+				The GM can turn movement off for everyone with <strong>Track movement</strong> under
+				<strong>Configuration</strong>. That also removes the segments of this turn. The setting is saved in the room.
 			</p>
 			<blockquote>
 				<p>

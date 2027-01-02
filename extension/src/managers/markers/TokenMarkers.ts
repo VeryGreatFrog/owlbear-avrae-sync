@@ -3,6 +3,7 @@ import type { CombatantData } from "../../types";
 import type { MarkerKind } from "./Markers";
 import OBR from "@owlbear-rodeo/sdk";
 import { getHealthDisplay } from "../combat/MonsterHealth";
+import room from "../room/RoomSettings";
 import { buildArmorClassToken } from "./ArmorClassMarker";
 import { buildConditionTokens } from "./ConditionMarkers";
 import { buildCurrentTurnToken } from "./CurrentTurnMarker";
@@ -66,8 +67,10 @@ export const updateMarkers = async (item: Image, combatant: CombatantData, cache
 		remove("isArmorClass");
 	else if (ac !== cached?.ac)
 		replace("isArmorClass", buildArmorClassToken(item, boundingBox, ac, sceneDpi));
-	if (conditions !== cached?.conditions || isConditionsOutdated !== cached?.isConditionsOutdated)
-		replace("isCondition", conditions === undefined ? [] : buildConditionTokens(item, boundingBox, conditions, sceneDpi, isConditionsOutdated));
+	if (conditions !== cached?.conditions || isConditionsOutdated !== cached?.isConditionsOutdated) {
+		const effectStyle = { display: room.effectDisplay, hidesDurations: room.hidesDurations, isOutdated: isConditionsOutdated };
+		replace("isCondition", conditions === undefined ? [] : buildConditionTokens(item, boundingBox, conditions, sceneDpi, effectStyle));
+	}
 	if (isCurrentTurn !== cached?.isCurrentTurn)
 		replace("isCurrentTurn", isCurrentTurn === undefined ? [] : [buildCurrentTurnToken(item, boundingBox, sceneDpi)]);
 	return { toAdd: rememberPlaces(toAdd, item), toDelete };

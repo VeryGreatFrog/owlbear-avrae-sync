@@ -3,6 +3,7 @@
  * The conditions are in public/conditions. The icons in public/effects are from https://game-icons.net,
  * which has to be credited: when adding one from another author, also add them to public/help.html.
  */
+import type { EffectDisplay } from "../room/RoomSettings";
 
 /** What the names of effects can be, by the icon they get. Everything is lowercase, without punctuation. */
 const conditionNames: Record<string, string[]> = {
@@ -231,6 +232,8 @@ export interface EffectMarker {
 	letters?: string;
 	/** The number of rounds left, or something like "10m" or "8h" when that is a lot. Not set when Avrae shows no duration. */
 	timeLeft?: string;
+	/** How long it lasts in rounds, which is infinite when Avrae shows no duration */
+	rounds: number;
 }
 
 // Avrae puts the notes of a combatant after its effects. A longer text is most likely a note, not the name of an effect.
@@ -240,8 +243,8 @@ const maxNameLength = 40;
 /** Get what to show for the effects of a combatant, as they are written in the initiative message */
 export const getEffectMarkers = (effects: string): EffectMarker[] => {
 	// Effects with the same icon or name are only shown once
-	const markers = new Map<string, EffectMarker & { rounds: number }>();
-	const addMarker = (key: string, marker: EffectMarker & { rounds: number }) => {
+	const markers = new Map<string, EffectMarker>();
+	const addMarker = (key: string, marker: EffectMarker) => {
 		// The icon stays until the last of them ends
 		const known = markers.get(key);
 		if (known === undefined)
@@ -268,5 +271,36 @@ export const getEffectMarkers = (effects: string): EffectMarker[] => {
 		if (isName)
 			addMarker(plainName, { name, effects: [effect], letters: getLetters(plainName), ...duration });
 	}
-	return [...markers.values()].map(({ rounds, ...marker }) => marker);
+	return [...markers.values()];
+};
+
+// With "shortest", there are at most this many icons on a token
+const maxShortest = 3;
+
+// The icons for the conditions in the rules of D&D. Others in that folder, like Blessed and Hasted, are spells.
+const conditionIcons = new Set([
+	...["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"].map(name => `/conditions/${name}.svg`),
+	"/effects/exhaustion.svg"
+]);
+
+/** Conditions first, and then what ends first. What is permanent, like a class feature, comes last. */
+const compareImportance = (a: EffectMarker, b: EffectMarker) => {
+	const [isConditionA, isConditionB] = [a, b].map(({ icon }) => icon !== undefined && conditionIcons.has(icon));
+	if (isConditionA !== isConditionB)
+		return isConditionA ? -1 : 1;
+	// Two permanent ones would give NaN
+	return a.rounds === b.rounds ? 0 : a.rounds - b.rounds;
+};
+
+/** Split the effects in those which are drawn on the token, in that order, and those which are only in its menu */
+export const chooseEffects = (markers: EffectMarker[], display: EffectDisplay, room: number) => {
+	if (display === "none")
+		return { shown: [], hidden: markers };
+
+	const allowed = display === "all" ? markers : markers.filter(({ icon }) => icon !== undefined);
+	const shown = display === "shortest"
+		// Equally important ones stay in the order of Avrae
+		? [...allowed].sort(compareImportance).slice(0, Math.min(maxShortest, room))
+		: allowed.slice(0, room);
+	return { shown, hidden: markers.filter(marker => !shown.includes(marker)) };
 };

@@ -71,7 +71,7 @@ Nothing is sent back to Avrae.
 | `managers/markers/TokenMarkers.ts` | Decides which markers on a token have to change |
 | The other files in `managers/markers/` | Drawing those markers |
 | `managers/markers/MarkerPlaces.ts` | Finds markers which stayed behind when their token was moved, so that they are drawn again |
-| `managers/markers/EffectIcons.ts` | Which icon an effect gets |
+| `managers/markers/EffectIcons.ts` | Which icon an effect gets, and which effects are on the token with the setting of the GM. The others get an invisible marker, for the menu of the token. |
 | `managers/markers/EffectMenu.ts`, `effects/` | The list of effects in the menu of a token, which is a page of its own (`token-effects.html`) |
 | `managers/tokens/NameLinks.ts` | Matching combatants to tokens |
 | `managers/movement/` | The moves of the current turn: `Moves.ts` reads and saves them, `Movement.ts` shows them and `MoveUndo.ts` takes them back |

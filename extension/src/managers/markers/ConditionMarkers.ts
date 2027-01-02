@@ -1,7 +1,9 @@
 import type { BoundingBox, Image, Item, Metadata, Vector2 } from "@owlbear-rodeo/sdk";
+import type { EffectDisplay } from "../room/RoomSettings";
+import type { EffectMarker } from "./EffectIcons";
 import { buildImage, buildPath, buildText } from "@owlbear-rodeo/sdk";
 import { capitalizeFirstLetter, removeDuration } from "../../text";
-import { getEffectMarkers } from "./EffectIcons";
+import { chooseEffects, getEffectMarkers } from "./EffectIcons";
 import { attachMarker, centerText } from "./MarkerBuilding";
 import { createMarker } from "./Markers";
 import { roundedRect } from "./MarkerShapes";
@@ -112,11 +114,30 @@ const buildTimeLeft = (timeLeft: string, label: string, metadata: Metadata, belo
 	return [background, text];
 };
 
+/** Nothing to see, but the menu of the token finds the effect by it */
+const buildHiddenEffect = (label: string, metadata: Metadata, token: Image, { center }: BoundingBox, size: number) =>
+	attachMarker(buildPath(), token, label, metadata)
+		.position(center)
+		.layer("ATTACHMENT")
+		.disableHit(true)
+		.commands(roundedRect(-size / 2, -size / 2, size, size, size / 2, size / 2))
+		.fillOpacity(0)
+		.strokeOpacity(0)
+		.strokeWidth(0)
+		.build();
+
+interface EffectStyle {
+	display: EffectDisplay;
+	hidesDurations: boolean;
+	/** Whether Avrae left the effects out of its last message, so that their durations are wrong by now */
+	isOutdated?: boolean;
+}
+
 /**
  * An icon for each condition and effect, down the left side of the token and then the right side. Without an icon, it gets a badge with letters.
- * How long it lasts is in the corner of it, unless that is outdated.
+ * How long it lasts is in the corner of it, unless that is outdated or turned off. What is not shown is still in the menu of the token.
  */
-export const buildConditionTokens = (token: Image, boundingBox: BoundingBox, conditions: string, sceneDpi: number, isOutdated = false) => {
+export const buildConditionTokens = (token: Image, boundingBox: BoundingBox, conditions: string, sceneDpi: number, { display, hidesDurations, isOutdated = false }: EffectStyle) => {
 	// How many icons are next to each other, so that they do not get too large on large tokens
 	const columns = token.scale.x >= 2.75 ? 8 : token.scale.x >= 1.75 ? 6 : 4;
 	const virtualGrid = imageSize * columns;
@@ -128,23 +149,30 @@ export const buildConditionTokens = (token: Image, boundingBox: BoundingBox, con
 
 	const slots = getSlots(columns);
 	// There is room for at least 15, and more than that would not fit on the token
-	return getEffectMarkers(conditions).slice(0, slots.length).flatMap(({ name, effects, icon, letters, timeLeft }, index): Item[] => {
+	const { shown, hidden } = chooseEffects(getEffectMarkers(conditions), display, slots.length);
+	const getMetadata = ({ effects, icon, letters }: EffectMarker, index: number) =>
+		// A duration which is outdated should not be in the menu either
+		createMarker("isCondition", { effect: { index, effects: isOutdated ? effects.map(removeDuration) : effects, icon, letters } });
+
+	const drawnItems = shown.flatMap((marker, index): Item[] => {
+		const { name, icon, letters, timeLeft } = marker;
 		const { row, column } = slots[index] ?? { row: 0, column: 0 };
 		const position = { x: boundingBox.min.x + width * column, y: boundingBox.min.y + height * row };
 		const cell: Cell = { token, boundingBox, row, column, imageScale, width, height, position, size };
 		const label = capitalizeFirstLetter(name);
-		// A duration which is outdated should not be in the menu either
-		const shownEffects = isOutdated ? effects.map(removeDuration) : effects;
 		const metadata: EffectMetadata = {
-			main: createMarker("isCondition", { effect: { index, effects: shownEffects, icon, letters } }),
+			main: getMetadata(marker, index),
 			other: createMarker("isCondition")
 		};
 
 		const drawn: [Item, ...Item[]] = icon === undefined
 			? buildBadge(letters ?? "", label, metadata, cell)
 			: [buildIcon(icon, label, metadata.main, cell)];
-		return timeLeft === undefined || isOutdated
+		return timeLeft === undefined || isOutdated || hidesDurations
 			? drawn
 			: [...drawn, ...buildTimeLeft(timeLeft, label, metadata.other, drawn[0], cell)];
 	});
+	const hiddenItems = hidden.map((marker, index) =>
+		buildHiddenEffect(capitalizeFirstLetter(marker.name), getMetadata(marker, shown.length + index), token, boundingBox, size));
+	return [...drawnItems, ...hiddenItems];
 };

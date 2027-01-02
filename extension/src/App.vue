@@ -9,9 +9,9 @@ import DeadTokens from "./components/DeadTokens.vue";
 import InitiativeList from "./components/InitiativeList.vue";
 import MapInDiscord from "./components/MapInDiscord.vue";
 import MissingTokens from "./components/MissingTokens.vue";
-import MonsterHealth from "./components/MonsterHealth.vue";
 import MovementList from "./components/MovementList.vue";
 import NameLinks from "./components/NameLinks.vue";
+import RoomConfiguration from "./components/RoomConfiguration.vue";
 import ShortenedNotice from "./components/ShortenedNotice.vue";
 import StartNotice from "./components/StartNotice.vue";
 import { useIsGM } from "./composables/useIsGM";
@@ -54,7 +54,7 @@ const clear = async (stop = false) => {
 			</button>
 		</section>
 		<MovementList />
-		<MonsterHealth v-if="isGM" />
+		<RoomConfiguration v-if="isGM" />
 		<InitiativeList />
 		<DeadTokens />
 		<MissingTokens />

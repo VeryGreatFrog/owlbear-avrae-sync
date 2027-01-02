@@ -290,8 +290,8 @@ const tokenManager = reactive({
 		OBR.broadcast.onMessage(resyncChannel, () => this.syncTokens(true));
 		// Someone else may have left the tokens as they were a while ago
 		watch(() => drawer.isActive, isActive => isActive && this.syncTokens(true));
-		// Health is on tokens which did not change either
-		watch(() => room.monsterHealth, () => this.syncTokens(true));
+		// Health and effects are on tokens which did not change either
+		watch(() => [room.monsterHealth, room.effectDisplay, room.hidesDurations], () => this.syncTokens(true));
 		// Pick up a combat which is already going on, or ended in the meantime, without waiting for the next update from Discord
 		watch(() => room.channelId, () => this.syncTokens(true));
 		this.syncTokens(true);
