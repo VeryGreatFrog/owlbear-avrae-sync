@@ -19,11 +19,12 @@ app.use(
 		contentSecurityPolicy: {
 			directives: {
 				"default-src": ["'self'"],
-				"img-src": ["https://cdn.discordapp.com", "*", "'self'", "data: 'self'"],
+				"img-src": ["https://cdn.discordapp.com", "*", "'self'", "data: 'self'", "blob:"],
 				"script-src": ["'self'", "'sha256-reBsRZd5I88opZSwT59Ir+QlBhrEhdRJ1aQUr4GXhyw='", "https://www.googletagmanager.com", "https://cdn.jsdelivr.net"],
 				"style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://cdn.jsdelivr.net"],
 				"font-src": ["'self'", "data: https://fonts.gstatic.com", "https://cdn.jsdelivr.net"],
-				"connect-src": ["'self'", "https://discord.com", "*.google-analytics.com", "https://cdn.jsdelivr.net"],
+				// The map in Discord downloads the images of the scene, which can be on any site
+				"connect-src": ["'self'", "https:"],
 				"worker-src": ["'self'", "blob:"],
 				"frame-ancestors": ["'self'", "https://www.owlbear.rodeo"]
 			},
