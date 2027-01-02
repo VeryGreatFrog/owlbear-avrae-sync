@@ -7,10 +7,12 @@ WORKDIR /app/extension
 COPY extension/package.json extension/package-lock.json ./
 RUN npm ci --include=dev
 
-COPY extension/ ./
-RUN npm run build
 WORKDIR /app/backend
 COPY backend/ ./
+RUN npm run build
+
+WORKDIR /app/extension
+COPY extension/ ./
 RUN npm run build
 
 FROM node:24-bookworm-slim AS dependencies
